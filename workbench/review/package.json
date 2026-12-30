@@ -6,7 +6,7 @@
     "check": "vue-tsc --noEmit",
     "build": "npm run check && vite build",
     "test": "node --test ../../tests/review-*.test.mjs",
-    "verify": "node verify.mjs && node verify-canvas.mjs && node verify-stages.mjs && node verify-studio-canvas.mjs && node verify-studio.mjs"
+    "verify": "node verify.mjs && node verify-canvas.mjs && node verify-stages.mjs && node verify-studio-canvas.mjs && node verify-studio.mjs && node verify-video-preview.mjs"
   },
   "devDependencies": {
     "@vitejs/plugin-vue": "^6.0.1",

@@ -71,7 +71,7 @@ import {
   type Pair,
 } from './dragEditing'
 import DragComposer from './DragComposer.vue'
-import { videoFrames } from './videoFrames'
+import { videoPreview } from './videoFrames'
 
 const p = withDefaults(
   defineProps<{
@@ -79,6 +79,7 @@ const p = withDefaults(
     time: number
     images: Images
     playing: boolean
+    speed: number
     mode: 'select' | 'mark' | 'readonly'
     selected?: string
     box?: Box
@@ -229,7 +230,7 @@ const cursor = computed(() => {
   return 'default'
 })
 let stage: Konva.Stage, layer: Konva.Layer, observer: ResizeObserver
-const films = videoFrames(draw)
+const films = videoPreview(draw)
 const previewSource = computed(() => {
   const v = video.value,
     cursor = v.cursor
@@ -250,8 +251,7 @@ function draw() {
   if (canvas.width !== v.width) canvas.width = v.width
   if (canvas.height !== v.height) canvas.height = v.height
   // Preview-only changes must never alter a stored click or exported frame.
-  const source = previewSource.value
-  window.ReviewPlayer.draw(canvas.getContext('2d')!, source, p.time, films.sources(p.images))
+  films.draw(canvas, previewSource.value, p.images, time.value, p.playing ? p.speed : 0)
 }
 function resize() {
   if (!board.value || !top.value) return
@@ -861,7 +861,7 @@ watch([() => p.selected, () => p.mode, () => p.time], () => {
   plan.value = undefined
 })
 watch([() => p.video.width, () => p.video.height], resize)
-watch(() => [p.images, previewSource.value, p.time], draw)
+watch(() => [p.images, previewSource.value, p.time, p.playing, p.speed], draw)
 onMounted(() => {
   stage = new Konva.Stage({ container: top.value!, width: 1, height: 1 })
   layer = new Konva.Layer({ listening: false })
