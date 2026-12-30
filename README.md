@@ -17,11 +17,11 @@
   <a href="references/workbench-guide.md">指南</a>
 </p>
 
-[![《纸上飞行》宣传片封面，展示折纸鹤、蓝色指针与视频工作台。点击下载 1080p 视频。](demos/paper-flight.png)](https://github.com/yangbuyiya/yangbuyiya-cursor-skills/releases/download/promo-paper-flight/paper-flight-skills-1080p.mp4)
+https://github.com/user-attachments/assets/1b8838be-e1fc-4468-b71c-134f027245bd
 
 <p align="center">
-  <a href="https://github.com/yangbuyiya/yangbuyiya-cursor-skills/releases/download/promo-paper-flight/paper-flight-skills-1080p.mp4"><strong>下载宣传片《纸上飞行》</strong></a><br>
-  <sub>72 秒 · 1080p · MP4 · 约 38 MB · <a href="https://github.com/yangbuyiya/yangbuyiya-cursor-skills/releases/tag/promo-paper-flight">GitHub Releases</a></sub>
+  <strong>《纸上飞行·破界》</strong> · 84 秒 · 点击播放器的音量图标，听旁白和配乐<br>
+  <a href="https://github.com/yangbuyiya/yangbuyiya-cursor-skills/releases/download/promo-paper-flight/paper-flight-breakout-1080p.mp4">下载 1080p 高清原片（MP4，约 169 MB）</a> · <a href="https://github.com/yangbuyiya/yangbuyiya-cursor-skills/releases/tag/promo-paper-flight">GitHub Releases</a>
 </p>
 
 **yangbuyiya-cursor-skills** 是一个用来制作产品演示、操作教程和动画短片的 Codex Skill。给它一段描述，让 Codex 安排分镜、指针动作和声音，再用浏览器打开可编辑的成片。
