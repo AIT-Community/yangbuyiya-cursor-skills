@@ -9,12 +9,14 @@
 ```sh
 npm --prefix workbench/review ci
 npm --prefix workbench/review run build
-node scripts/review-install.mjs pack ../cursor-release --version 2.0.0
+node scripts/review-install.mjs pack ../cursor-release --version 3.0.0
 ```
 
 命令只打包清单内的 Skill、说明、运行库、工作台脚本、示例和前端产物。旧版可写的 `project.json` 和内嵌它的 `index.html` 必须与原始示例一致。检测到用户改稿会停止打包。开发依赖、工作区、旧导出和独立工程不会随包发布。发布目录必须是新路径。
 
 `review-release.json` 包含工具版本、工程和引擎版本、依赖说明、文件列表及逐文件 SHA-256。文件摘要用于发现意外变动。获取发布包时仍需确认来源可信，安装检查会运行包中的程序。
+
+3.0.0 随包提供三代播放器、手势库、一代和二代兼容播放器、`--studio` 样片、中文合成旁白、原创配乐和点击音效。想在安装后验证时，运行 `node scripts/video-review.mjs new "体验动效" --studio --root "<临时目录>"`，再对返回的目录执行 `check` 和 `open`。样片可直接播放，无需在线配音。新建时会复制所需的三份声音素材。本机配乐导入和混音 WAV 导出需要 FFmpeg 与 FFprobe。旧服务仍在运行时，省略端口会在 4732 到 4742 中寻找兼容服务或空闲端口。显式指定的端口冲突会返回错误。
 
 ## 检查与安装
 
