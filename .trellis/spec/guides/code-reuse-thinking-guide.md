@@ -10,3 +10,9 @@
 | 绘制创作者档案 | [createScene](../../../workbench/scene.js) 负责卡片、字幕和演示内容 |
 
 检查复用边界时，可看 [cursor.test.mjs](../../../tests/cursor.test.mjs) 的独立复制和保留本地编辑用例。
+
+## 创意指导与安装包
+
+将可自由改写的镜头构思放到[创意导演指南](../../../references/cinematic-motion/director.md)下，按拍摄意图链接。明确区分工作台能直接编辑的动作与宿主自绘的镜头。验证时用题材不同的项目分别试读，并确认日常鼠标微调仍保留原时间和落点。
+
+安装包使用[显式文件清单](../../../scripts/review-install.mjs)。新增参考文档时同步检查清单、相对链接和 `.gitattributes` 的换行规则。用 [review-install.test.mjs](../../../tests/review-install.test.mjs) 从离线发布目录核对入口和链接。

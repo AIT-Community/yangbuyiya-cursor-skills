@@ -1,7 +1,7 @@
 interface:
   display_name: "yangbuyiya-cursor-skills"
-  short_description: "制作带鼠标动效的视频，框选画面交给 Codex 修改，逐条对比并确认"
+  short_description: "分析项目并导演宣传片，设计分镜与鼠标动效，在工作台标注、对比和回改"
   icon_small: "./assets/logo.png"
   icon_large: "./assets/logo.png"
   brand_color: "#2F81F7"
-  default_prompt: "用 $yangbuyiya-cursor-skills 优化动画里的鼠标，保留原来的落点和点击时间。"
+  default_prompt: "用 $yangbuyiya-cursor-skills 分析当前项目，自主决定风格、分镜和动效，制作一支有视觉冲击力和电影质感的宣传片，交付成片并打开工作台。"

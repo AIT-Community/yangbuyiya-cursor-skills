@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, posix } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { manage, pack } from '../scripts/review-install.mjs';
 
@@ -33,13 +33,28 @@ test('AC20 纯发行目录可启动，检测缺少的可选依赖，保护定制
   assert.equal(info.version, '1.0.0');
   assert.equal(info.engine, 3);
   assert.equal(info.schema, 1);
-  // README images and guides must also work in a stand-alone, offline release.
+  // README images and the Skill's guide links must work in a stand-alone, offline release.
+  function guideLinks(source, markdown = readFileSync(join(release, source), 'utf8')) {
+    const links = new Set();
+    for (const match of markdown.matchAll(/\]\(([^)\s]+)\)|(?:href|src)="([^"]+)"/g)) {
+      const path = (match[1] || match[2]).split('#')[0];
+      if (!path || /^(?:https?:|mailto:)/i.test(path)) continue;
+      const key = posix.join(posix.dirname(source), path);
+      assert.ok(!posix.isAbsolute(path) && Object.hasOwn(info.files, key), source + ' 引用的文件未打包 ' + path);
+      links.add(key);
+    }
+    return links;
+  }
   const readme = readFileSync(join(release, 'README.md'), 'utf8');
   assert.ok(readme.includes('https://github.com/yangbuyiya/' + skillName + '/releases/download/v' + info.version + '/' + skillName + '-v' + info.version + '.zip'));
-  for (const match of readme.matchAll(/\]\(([^)\s]+)\)|(?:href|src)="([^"]+)"/g)) {
-    const path = (match[1] || match[2]).split('#')[0];
-    if (!path || /^(?:https?:|mailto:)/.test(path)) continue;
-    assert.ok(info.files[path], '发布包缺少 README 引用的文件 ' + path);
+  guideLinks('README.md', readme);
+  const director = 'references/cinematic-motion/director.md';
+  assert.ok(guideLinks('SKILL.md').has(director), '技能入口缺少创意导演指南链接');
+  const prompts = guideLinks(director);
+  for (const name of ['cooperation', 'tension', 'camera', 'depth', 'interface', 'particles', 'sound']) {
+    const prompt = 'references/cinematic-motion/' + name + '.md';
+    assert.ok(prompts.has(prompt), '导演指南缺少动效提示词链接 ' + name);
+    guideLinks(prompt);
   }
   assert.ok(info.files['workbench/review/runtime/player-v1.js']);
   assert.ok(info.files['workbench/review/runtime/demo.json']);

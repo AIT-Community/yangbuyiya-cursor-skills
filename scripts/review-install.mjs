@@ -67,6 +67,7 @@ const staticFiles = [
   'LICENSE', 'README.md', 'SKILL.md', 'agents/openai.yaml',
   ...members('scripts/', 'video-review.mjs add-cursor.mjs review-install.mjs'),
   ...members('references/', 'paths.md usage.md workbench-guide.md workbench-review.md review-install.md'),
+  ...members('references/cinematic-motion/', 'director.md cooperation.md tension.md camera.md depth.md interface.md particles.md sound.md'),
   ...members('assets/', 'logo.png cursor-all.png'),
   ...members('demos/', 'click.gif drag.gif point.gif tag.gif'),
   ...members('demos/', 'paper-flight.png workbench.gif workbench.png trajectory.png transition.png annotate.png compare.png timeline.png audio.png'),

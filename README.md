@@ -43,6 +43,12 @@ https://github.com/yangbuyiya/yangbuyiya-cursor-skills
 
 > 用 $yangbuyiya-cursor-skills 做一段 15 秒的产品演示。鼠标从右侧入场，点一下「新建」，抓住卡片拖到「已完成」，最后拉开下一幕。加上中文旁白和字幕，做好后打开工作台，保留可编辑工程。
 
+**想让 Codex 自己当导演？** 在目标项目里试试这句话。
+
+> 用 $yangbuyiya-cursor-skills 先看这个项目，找出最值得拍的地方。风格、分镜、运镜和声音由你决定，做一支有视觉冲击力和电影质感的宣传片。让我看清产品实际能做什么，完成后给我成片和工作台地址。
+
+[创意导演指南与动效提示词库](references/cinematic-motion/director.md) 提供多种拍法。比如《纸上飞行》把拖拽变成合力拉出纸鹤的表演。换成其他项目，Codex 会从产品自身的动作和结果重新构思。定制三维镜头可以在工作台标注，内部动作由 Codex 回到动画源文件修改。
+
 **想先看效果？** 准备好 Node.js 20 或更高版本和浏览器，在仓库或解压后的发布包根目录执行这两行 PowerShell 命令。前端已构建好。
 
 ```powershell

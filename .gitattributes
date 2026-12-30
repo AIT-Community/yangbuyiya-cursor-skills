@@ -14,6 +14,7 @@
 /*.md text eol=lf
 /agents/openai.yaml text eol=lf
 /references/*.md text eol=lf
+/references/cinematic-motion/*.md text eol=lf
 /scripts/*.mjs text eol=lf
 /workbench/** text=auto eol=lf
 /assets/cursor/** text=auto eol=lf
