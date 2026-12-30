@@ -163,7 +163,7 @@ test('invalid input is rejected before drawing', () => {
 });
 
 test('a standalone copy runs from a new project and preserves existing edits', async () => {
-  const root = mkdtempSync(join(tmpdir(),'yangbuyiya-cursor-'));
+  const root = mkdtempSync(join(tmpdir(),'yangbuyiya-cursor-skills-'));
   const script = fileURLToPath(new URL('../scripts/add-cursor.mjs',import.meta.url));
   const add = dir => spawnSync(process.execPath,[script,dir],{cwd:root,encoding:'utf8'});
   try {

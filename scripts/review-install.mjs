@@ -14,7 +14,8 @@ import { parseArgs } from 'node:util';
 const self = fileURLToPath(import.meta.url);
 const home = dirname(dirname(self));
 const release = 'review-release.json';
-const format = 'yangbuyiya-cursor-release';
+const format = 'yangbuyiya-cursor-skills-release';
+const legacyFormat = 'yangbuyiya-cursor-release';
 const defaultVersion = '1.0.0';
 const versionPattern = /^\d+\.\d+\.\d+$/;
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -77,7 +78,7 @@ const staticFiles = [
 ];
 const defaults = {
   'workbench/project.json': 'aad6892de32abad64c855a6e06dbec0be17a9a34364d600ff13c124f1cc8275f',
-  'workbench/index.html': '519bb41bcdd13701e6645bf56e786a531db8dcfd143bb2456716c302c087f1ca',
+  'workbench/index.html': '5c9a997bb13effee565cac79e3abcd559d20e79e584d3b918bc9634cd0a71841',
 };
 
 function file(root, key) {
@@ -106,7 +107,7 @@ function verify(root, expected) {
   const digest = hash(data);
   check(!expected || digest === expected, '发布清单已被修改，已保留原安装');
   const info = JSON.parse(data);
-  check(info.format === format && versionPattern.test(info.version) && info.files &&
+  check((info.format === format || info.format === legacyFormat) && versionPattern.test(info.version) && info.files &&
     typeof info.files === 'object', '无法识别发布清单');
   const files = Object.keys(info.files);
   const directories = new Set();

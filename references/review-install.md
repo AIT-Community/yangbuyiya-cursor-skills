@@ -4,7 +4,7 @@
 
 ## 下载正式版
 
-[下载 v1.0.0 预构建包](https://github.com/yangbuyiya/yangbuyiya-cursor/releases/download/v1.0.0/yangbuyiya-cursor-v1.0.0.zip)，解压后进入包含 `SKILL.md` 的目录，直接按下方[检查与安装](#检查与安装)操作。安装到 Codex 个人技能目录时，将示例目标换成 `"$HOME/.agents/skills/yangbuyiya-cursor"`。
+[下载 v1.0.0 预构建包](https://github.com/yangbuyiya/yangbuyiya-cursor-skills/releases/download/v1.0.0/yangbuyiya-cursor-skills-v1.0.0.zip)，解压后进入包含 `SKILL.md` 的目录，直接按下方[检查与安装](#检查与安装)操作。安装到 Codex 个人技能目录时，将示例目标换成 `"$HOME/.agents/skills/yangbuyiya-cursor-skills"`。
 
 v1.0.0 是 Skill 的首个公开正式版，使用第三代动画引擎和第一版工程格式。如果本机已有版本号为 2.x 或 3.x 的内部测试包，安装器会拒绝降级。保留原安装，可以直接从解压目录运行样片，或另选一个新目录安装。原视频工程不需要转换。
 
@@ -26,12 +26,14 @@ node scripts/review-install.mjs pack ../cursor-release --version 1.0.0
 
 ## 检查与安装
 
+如果已经安装过改名前的版本，请使用新的 `yangbuyiya-cursor-skills` 目录并行安装，确认工程可以打开后再决定是否卸载旧版。请勿直接重命名受管理的安装目录，安装器会按目录名查找版本记录。已保存的视频工程仍可用原路径打开。
+
 在发布目录中运行。路径包含空格时加引号。以下相对路径可在 PowerShell 和常见 Unix Shell 使用。
 
 ```sh
 node scripts/review-install.mjs doctor
-node scripts/review-install.mjs install ../skills/yangbuyiya-cursor
-node scripts/review-install.mjs doctor ../skills/yangbuyiya-cursor
+node scripts/review-install.mjs install ../skills/yangbuyiya-cursor-skills
+node scripts/review-install.mjs doctor ../skills/yangbuyiya-cursor-skills
 ```
 
 安装位置必须是全新的专用目录。已有仓库副本或自定义 Skill 请保留原件，另选安装目录。工程、配音和导出应放在用户项目的 `videos/` 等独立位置。跨项目复用工具时，按[工作台说明](workbench-review.md)在相应的项目目录中调用安装后的 `scripts/video-review.mjs`。
@@ -49,9 +51,9 @@ node scripts/review-install.mjs doctor ../skills/yangbuyiya-cursor
 先保存手调，等待渲染和配音结束，再退出本地服务。使用新版发布包在安装目录外执行操作。
 
 ```sh
-node scripts/review-install.mjs upgrade ../skills/yangbuyiya-cursor
-node scripts/review-install.mjs rollback ../skills/yangbuyiya-cursor
-node scripts/review-install.mjs uninstall ../skills/yangbuyiya-cursor
+node scripts/review-install.mjs upgrade ../skills/yangbuyiya-cursor-skills
+node scripts/review-install.mjs rollback ../skills/yangbuyiya-cursor-skills
+node scripts/review-install.mjs uninstall ../skills/yangbuyiya-cursor-skills
 ```
 
 在开发目录调用安装或升级命令时，加 `--from ../cursor-release` 指定预构建包。升级需要更高的三段数字版本号。工具会检查旧版清单和文件，遇到运行中的新版服务、本地定制或额外文件会保留原件并提示处理。只有本工具管理的安装可原位切换。遇到用户改稿，应先另存并核实内容，或并行安装到新目录。

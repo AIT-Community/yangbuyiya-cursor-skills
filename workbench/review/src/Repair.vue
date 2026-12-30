@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, shallowRef } from 'vue'
-import { api, type State } from './model'
+import { api, skillName, type State } from './model'
 const p = defineProps<{ state: State }>()
 const emit = defineEmits<{ tip: [s: string]; copy: [s: string] }>()
 type Upload = { name: string; data: string }
@@ -104,7 +104,7 @@ async function confirm(replace = false) {
       @click="
         emit(
           'copy',
-          '请用 yangbuyiya-cursor 的 relink 查找工程 ' +
+          `请用 $${skillName} 的 relink 查找工程 ` +
             state.root +
             '（' +
             state.id +

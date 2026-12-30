@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>yangbuyiya-cursor · 视频与轨迹工作台</title>
+<title>yangbuyiya-cursor-skills · 视频与轨迹工作台</title>
 <style>
 :root{
   --bg:#0a0f1a; --panel:#11192a; --panel2:#162035; --line:#24324d;
@@ -142,7 +142,7 @@ footer{height:186px;flex:none;background:var(--panel);border-top:1px solid var(-
 <body>
 <div id="app">
 <header>
-  <div class="brand"><span class="dot"></span>yangbuyiya-cursor <span class="project-name" id="pname"></span></div>
+  <div class="brand"><span class="dot"></span>yangbuyiya-cursor-skills <span class="project-name" id="pname"></span></div>
   <div class="spacer"></div>
   <button id="btnUndo" title="Ctrl+Z">撤销</button>
   <button id="btnRedo" title="Ctrl+Y">重做</button>
@@ -231,7 +231,8 @@ const overlay = $('#overlay'), octx = overlay.getContext('2d');
 let scene = createScene(ctx, CFG);
 let built = null, selected = CFG.motions[0].id, t = 0, playing = false, lastTs = 0;
 let undoStack = [], redoStack = [], issues = [], dragState = null, loopRange = null, loopAnchor = null;
-const STORE = 'yangbuyiya-cursor-workbench';
+const STORE = 'yangbuyiya-cursor-skills-workbench';
+const LEGACY_STORE = 'yangbuyiya-cursor-workbench';
 /*__EDITOR__*/
 
 function toast(msg){ const e=$('#toast'); e.textContent=msg; e.style.display='block'; clearTimeout(e._h); e._h=setTimeout(()=>e.style.display='none',2600); }
@@ -263,7 +264,7 @@ function edit(change){
 function saveLocal(){ try{ localStorage.setItem(STORE, snap()); $('#stSave').textContent='已自动保存 '+new Date().toLocaleTimeString(); }catch(e){} }
 function loadLocal(){
   try {
-    const s=localStorage.getItem(STORE);
+    const s=localStorage.getItem(STORE) ?? localStorage.getItem(LEGACY_STORE);
     if(!s) return;
     const data=JSON.parse(s);
     checkProject(data);

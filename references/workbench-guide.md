@@ -4,10 +4,10 @@
 
 ## 打开单视频工作台
 
-安装预构建包后，可以让 Codex「用 yangbuyiya-cursor 制作视频，完成后打开工作台」。想先动手试一试 32 秒的《周末出走》，可在用户项目目录运行下面的 PowerShell 命令。把 `$S` 换成实际安装位置。
+安装预构建包后，可以让 Codex「用 yangbuyiya-cursor-skills 制作视频，完成后打开工作台」。想先动手试一试 32 秒的《周末出走》，可在用户项目目录运行下面的 PowerShell 命令。把 `$S` 换成实际安装位置。
 
 ```powershell
-$S = Join-Path $HOME '.agents/skills/yangbuyiya-cursor'
+$S = Join-Path $HOME '.agents/skills/yangbuyiya-cursor-skills'
 $cli = Join-Path $S 'scripts/video-review.mjs'
 $root = node $cli new '周末出走' --studio --root "$HOME/Videos"
 node $cli open $root

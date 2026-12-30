@@ -208,6 +208,13 @@ async function verifyRoute() {
   await send('Page.reload');
   await waitFor('!!window.__WB__');
   assert.deepEqual((await sample()).m, sketch.m, '重新加载后未恢复手绘轨迹');
+  assert.ok((await evaluate('document.title')).includes('yangbuyiya-cursor-skills'));
+  await evaluate(`localStorage.setItem('yangbuyiya-cursor-workbench',localStorage.getItem('yangbuyiya-cursor-skills-workbench'));
+    localStorage.removeItem('yangbuyiya-cursor-skills-workbench')`);
+  loaded = false;
+  await send('Page.reload');
+  await waitFor('!!window.__WB__');
+  assert.deepEqual((await sample()).m, sketch.m, '改名前的手绘草稿没有恢复');
   console.log('通过：加点、拖动、撤销重做、到达时间、无效输入回退、JSON 与 HTML 导出、删点、直线/弧线/S 形、手绘、预览、草稿恢复，起终点与时间保持一致。');
 }
 

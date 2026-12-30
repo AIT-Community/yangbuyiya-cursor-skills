@@ -54,6 +54,7 @@ import {
   notes,
   relocate,
   sceneAt,
+  skillName,
   statuses,
   type Anchor,
   type Box,
@@ -1053,7 +1054,7 @@ function copyRoot() {
 function copyBatch(batch: string, item?: Issue) {
   const s = state.value!
   command.value =
-    '请使用 yangbuyiya-cursor 处理工作台修改意见。工程路径 ' +
+    `请使用 $${skillName} 处理工作台修改意见。工程路径 ` +
     s.root +
     '，工程 ID ' +
     s.id +
@@ -1543,7 +1544,7 @@ onMounted(async () => {
     const s = await api<State>('state')
     if (s.job?.status === 'running') void watchExport(s.job)
     else job.value = s.job
-    document.title = s.name + ' · 动效工作台'
+    document.title = s.name + ' · ' + skillName + ' 动效工作台'
     await loadMedia(s.video, s.draft)
     applyState(s)
     try {
@@ -2103,7 +2104,7 @@ onBeforeUnmount(() => {
               class="wide soft"
               @click="
                 copyText(
-                  '请用 yangbuyiya-cursor 检查安装版本、依赖和升级兼容性，保留已有工程和自定义文件。工程路径 ' +
+                  `请用 $${skillName} 检查安装版本、依赖和升级兼容性，保留已有工程和自定义文件。工程路径 ` +
                     state.root,
                 )
               "

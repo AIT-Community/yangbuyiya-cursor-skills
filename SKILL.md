@@ -1,9 +1,9 @@
 ---
-name: yangbuyiya-cursor
+name: yangbuyiya-cursor-skills
 description: 制作带鼠标手势、组合拖拽和场景转场的可编辑视频，打开单视频工作台，处理工作台里的修改意见、标注和回改。也能为 Canvas、SVG、React、Remotion 和 Three.js 动画添加或优化指向、点击、拖放和跟随名牌。仅绘制画面中的指针，不操作系统鼠标。
 ---
 
-# yangbuyiya 鼠标动效
+# yangbuyiya-cursor-skills
 
 ## 制作视频与处理修改意见
 
@@ -19,7 +19,7 @@ description: 制作带鼠标手势、组合拖拽和场景转场的可编辑视�
 
 ## 日常指向和操作
 
-默认用yangbuyiya 的箭头、抓手和经典动作。给出目标、起点和节奏即可。跨越整个画面去点按钮也属于普通指向。
+默认用 yangbuyiya 的箭头、抓手和经典动作。给出目标、起点和节奏即可。跨越整个画面去点按钮也属于普通指向。
 
 - **入场和指向**用 `cursorMove`。从画外进来用 `approach`（0.48 秒），从画内起步去下一个目标用 `strike`（0.56 秒），加速离场用 `exit`（0.36 秒）。传入逻辑画幅 `viewport` 会区分前两种。已有时间要求时调整 `start`、`duration`。
 - **精细定位**保留速度倾角和微弧。可用 `arc` 正负调整弯向。挪动几像素或框选时可用 `arc: 0`，用 `maxTiltDeg` 收小倾角。指向文字时让箭尖停在字旁，留出阅读时间。

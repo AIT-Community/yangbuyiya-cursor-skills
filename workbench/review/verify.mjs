@@ -133,6 +133,7 @@ try {
   const [heading, route, tag] = list.items
   await hit('复制本批指令')
   const copied = await one('.modal textarea').inputValue()
+  assert.ok(copied.includes('$yangbuyiya-cursor-skills '))
   assert.ok(copied.includes(root) && copied.includes(list.projectId) && copied.includes(heading.batch))
   await page.keyboard.press('Escape')
   await page.setViewportSize({ width: 1440, height: 900 })

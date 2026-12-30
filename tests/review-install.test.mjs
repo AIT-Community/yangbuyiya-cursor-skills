@@ -26,11 +26,16 @@ test('AC20 纯发行目录可启动，检测缺少的可选依赖，保护定制
   const manifest = join(release, 'review-release.json');
   assert.equal(pack(release).version, '1.0.0');
   const info = JSON.parse(readFileSync(manifest));
+  const skillName = 'yangbuyiya-cursor-skills';
+  assert.equal(info.format, skillName + '-release');
+  assert.ok(readFileSync(join(release, 'SKILL.md'), 'utf8').split(/\r?\n/).includes('name: ' + skillName));
+  assert.ok(readFileSync(join(release, 'agents/openai.yaml'), 'utf8').includes('$' + skillName + ' '));
   assert.equal(info.version, '1.0.0');
   assert.equal(info.engine, 3);
   assert.equal(info.schema, 1);
   // README images and guides must also work in a stand-alone, offline release.
   const readme = readFileSync(join(release, 'README.md'), 'utf8');
+  assert.ok(readme.includes('https://github.com/yangbuyiya/' + skillName + '/releases/download/v' + info.version + '/' + skillName + '-v' + info.version + '.zip'));
   for (const match of readme.matchAll(/\]\(([^)\s]+)\)|(?:href|src)="([^"]+)"/g)) {
     const path = (match[1] || match[2]).split('#')[0];
     if (!path || /^(?:https?:|mailto:)/.test(path)) continue;

@@ -2,7 +2,7 @@
   <img src="assets/logo.png" width="112" height="112" alt="蓝白鼠标指针中的播放键，身后拖着一段青绿色轨迹">
 </p>
 
-<h1 align="center">yangbuyiya-cursor</h1>
+<h1 align="center">yangbuyiya-cursor-skills</h1>
 
 <p align="center">
   <strong>让 Codex 做视频，你在画面上圈出想改的地方。</strong><br>
@@ -17,14 +17,14 @@
   <a href="references/workbench-guide.md">指南</a>
 </p>
 
-[![《纸上飞行》宣传片封面，展示折纸鹤、蓝色指针与视频工作台。点击下载 1080p 视频。](demos/paper-flight.png)](https://github.com/yangbuyiya/yangbuyiya-cursor/releases/download/promo-paper-flight/paper-flight-1080p.mp4)
+[![《纸上飞行》宣传片封面，展示折纸鹤、蓝色指针与视频工作台。点击下载 1080p 视频。](demos/paper-flight.png)](https://github.com/yangbuyiya/yangbuyiya-cursor-skills/releases/download/promo-paper-flight/paper-flight-skills-1080p.mp4)
 
 <p align="center">
-  <a href="https://github.com/yangbuyiya/yangbuyiya-cursor/releases/download/promo-paper-flight/paper-flight-1080p.mp4"><strong>下载宣传片《纸上飞行》</strong></a><br>
-  <sub>72 秒 · 1080p · MP4 · 约 38 MB · <a href="https://github.com/yangbuyiya/yangbuyiya-cursor/releases/tag/promo-paper-flight">GitHub Releases</a></sub>
+  <a href="https://github.com/yangbuyiya/yangbuyiya-cursor-skills/releases/download/promo-paper-flight/paper-flight-skills-1080p.mp4"><strong>下载宣传片《纸上飞行》</strong></a><br>
+  <sub>72 秒 · 1080p · MP4 · 约 38 MB · <a href="https://github.com/yangbuyiya/yangbuyiya-cursor-skills/releases/tag/promo-paper-flight">GitHub Releases</a></sub>
 </p>
 
-**yangbuyiya-cursor** 是一个用来制作产品演示、操作教程和动画短片的 Codex Skill。给它一段描述，让 Codex 安排分镜、指针动作和声音，再用浏览器打开可编辑的成片。
+**yangbuyiya-cursor-skills** 是一个用来制作产品演示、操作教程和动画短片的 Codex Skill。给它一段描述，让 Codex 安排分镜、指针动作和声音，再用浏览器打开可编辑的成片。
 
 一个视频对应一个本地工程，多个视频共用同一套工具。想把鼠标挪开一点，直接拖轨迹。想换掉整段演示，框住画面写下要求，等 Codex 改完再左右对比。
 
@@ -34,14 +34,14 @@
 
 ```text
 帮我下载这个skills
-https://github.com/yangbuyiya/yangbuyiya-cursor
+https://github.com/yangbuyiya/yangbuyiya-cursor-skills
 ```
 
-也可以 [下载 v1.0.0 正式版 ZIP](https://github.com/yangbuyiya/yangbuyiya-cursor/releases/download/v1.0.0/yangbuyiya-cursor-v1.0.0.zip)，按[安装说明](#安装)手动安装。
+也可以 [下载 v1.0.0 正式版 ZIP](https://github.com/yangbuyiya/yangbuyiya-cursor-skills/releases/download/v1.0.0/yangbuyiya-cursor-skills-v1.0.0.zip)，按[安装说明](#安装)手动安装。
 
 **已经安装 Skill** 的用户可以直接把这段话发给 Codex。
 
-> 用 $yangbuyiya-cursor 做一段 15 秒的产品演示。鼠标从右侧入场，点一下「新建」，抓住卡片拖到「已完成」，最后拉开下一幕。加上中文旁白和字幕，做好后打开工作台，保留可编辑工程。
+> 用 $yangbuyiya-cursor-skills 做一段 15 秒的产品演示。鼠标从右侧入场，点一下「新建」，抓住卡片拖到「已完成」，最后拉开下一幕。加上中文旁白和字幕，做好后打开工作台，保留可编辑工程。
 
 **想先看效果？** 准备好 Node.js 20 或更高版本和浏览器，在仓库或解压后的发布包根目录执行这两行 PowerShell 命令。前端已构建好。
 
@@ -117,14 +117,14 @@ node scripts/video-review.mjs open "$project"
 
 ## 安装
 
-下载 [yangbuyiya-cursor-v1.0.0.zip](https://github.com/yangbuyiya/yangbuyiya-cursor/releases/download/v1.0.0/yangbuyiya-cursor-v1.0.0.zip) 并解压。打开含有 `SKILL.md` 的 `yangbuyiya-cursor` 目录，在该目录的终端运行以下命令。需要 Node.js 20 或更高版本，无需运行 npm。
+下载 [yangbuyiya-cursor-skills-v1.0.0.zip](https://github.com/yangbuyiya/yangbuyiya-cursor-skills/releases/download/v1.0.0/yangbuyiya-cursor-skills-v1.0.0.zip) 并解压。打开含有 `SKILL.md` 的 `yangbuyiya-cursor-skills` 目录，在该目录的终端运行以下命令。需要 Node.js 20 或更高版本，无需运行 npm。
 
 ```sh
-node scripts/review-install.mjs install "$HOME/.agents/skills/yangbuyiya-cursor"
-node scripts/review-install.mjs doctor "$HOME/.agents/skills/yangbuyiya-cursor"
+node scripts/review-install.mjs install "$HOME/.agents/skills/yangbuyiya-cursor-skills"
+node scripts/review-install.mjs doctor "$HOME/.agents/skills/yangbuyiya-cursor-skills"
 ```
 
-看到 `installed` 和 `workbench` 均为 `true`，即可在 Codex 中使用 `$yangbuyiya-cursor`。已有同名目录时请保留原件。源码打包、测试版并行试用及升级步骤见[安装、升级与回滚](references/review-install.md)。
+看到 `installed` 和 `workbench` 均为 `true`，即可在 Codex 中使用 `$yangbuyiya-cursor-skills`。已有同名目录时请保留原件。源码打包、测试版并行试用及升级步骤见[安装、升级与回滚](references/review-install.md)。
 
 | 可选功能 | 需要准备 |
 | --- | --- |
@@ -143,6 +143,6 @@ node scripts/review-install.mjs doctor "$HOME/.agents/skills/yangbuyiya-cursor"
 
 本项目基于 [守拙鼠标动效（Shouzhuo-Cursor-Skill）](https://github.com/Shouzhuo03/Shouzhuo-Cursor-Skill) 进行二次开发。感谢 [守拙Shouzhuo](https://github.com/Shouzhuo03) 开源鼠标动效代码和演示素材，让我们得以沿用原作中自然的微弧移动、点击回弹和惯性拖拽。
 
-在此基础上，yangbuyiya-cursor 加入了手势自动切换、组合拖拽和分镜转场，并提供可直接在画面上标注、交给 Codex 修改和逐条对比结果的视频工作台。
+在此基础上，yangbuyiya-cursor-skills 加入了手势自动切换、组合拖拽和分镜转场，并提供可直接在画面上标注、交给 Codex 修改和逐条对比结果的视频工作台。
 
 [MIT License](LICENSE) · © 2026 守拙Shouzhuo、yangbuyiya

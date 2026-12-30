@@ -1,3 +1,5 @@
+export { name as skillName } from '../package.json'
+
 export interface Box {
   x: number
   y: number
