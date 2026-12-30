@@ -220,16 +220,16 @@
 
 | 相关需求 | 已有实现或缺口 | 位置 |
 | --- | --- | --- |
-| R01、R07、R08 | 构建时内嵌默认工程，浏览器使用单个草稿键。保存接口只写 project.json，重配音使用固定文件名。现有轨迹对比基线不能替代工程版本历史 | [前端数据来源](../../spec/frontend/state-management.md)、[服务文件](../../spec/backend/database-guidelines.md)、[template.html L234](../../../workbench/template.html#L234)、[server.mjs L196](../../../workbench/server.mjs#L196) |
-| R02、R03、R06 | 当前选择以动作段为主，画面是创作者介绍示例，无法直接把所有画面内容当作独立对象。可复用主画布和辅助画布分离的方式 | [画布规格](../../spec/frontend/component-guidelines.md)、[scene.js L304](../../../workbench/scene.js#L304)、[template.html L392](../../../workbench/template.html#L392) |
-| R04、R05 | 已有预设、手绘、途经点、撤销、草稿恢复和导出回归。直接拉动整条路径、点击指针加名牌、目标绑定仍需补齐。默认按钮反馈写死在 1.2 秒，光标另读点击表 | [trajectory.js L306](../../../workbench/trajectory.js#L306)、[scene.js L86](../../../workbench/scene.js#L86)、[scene.js L268](../../../workbench/scene.js#L268)、[verify-route.mjs L135](../../../workbench/verify-route.mjs#L135) |
-| R04 | 默认示例在 27.15 秒松手，后面 6 帧仍显示抓手。点击、释放与光标姿态需要逐帧核对 | [motion.js L55](../../../workbench/motion.js#L55)、[旧工程采样测试](../../../tests/workbench-motion.test.mjs#L79) |
-| R09 | 已有独立 HTML、MP4 等导出入口。先前默认中文名下载返回 404，50 秒示例配音较短时只导出 49 秒画面 | [模板导出 L689](../../../workbench/template.html#L689)、[编码 L82](../../../workbench/server.mjs#L82)、[附件查找 L188](../../../workbench/server.mjs#L188) |
-| R09 | HTML 依赖构建时内联的源码，只设置首帧并提供外部逐帧接口。MP4 另读磁盘场景，且渲染页和配音共用固定文件名 | [构建 L56](../../../workbench/build.mjs#L56)、[播放器 L699](../../../workbench/template.html#L699)、[服务 L49](../../../workbench/server.mjs#L49)、[渲染页 L68](../../../workbench/server.mjs#L68)、[音频 L136](../../../workbench/server.mjs#L136) |
-| R10、R11 | 现有 Skill 支持按需复制鼠标运行库，遇到不同内容会停止。已有离线编辑页、在工程内接入动效的用法和基于仓库的安装说明 | [安装入口](../../../README.md#安装)、[接入工程](../../../SKILL.md#接入工程)、[复制保护 L31](../../../scripts/add-cursor.mjs#L31) |
-| R04、R05 | 当前 24 fps 示例首次点击在 1.2 秒，时间落在两个采样帧之间。八字和普通移动的手柄与可执行操作也有区别 | [示例 L34](../../../workbench/project.json#L34)、[点击采样 L94](../../../workbench/motion.js#L94)、[特殊手柄 L205](../../../workbench/trajectory.js#L205) |
-| R09 | 旧页重配音成功后整表替换字幕，人工修订可能丢失 | [配音回写 L533](../../../workbench/template.html#L533) |
-| R12、R13 | 旧入口检查工程尺寸、时长和动作等基本数据，尚未建立可编辑对象与交付资源的完整检查 | [旧工程校验 L275](../../../workbench/template.html#L275) |
+| R01、R07、R08 | 构建时内嵌默认工程，浏览器使用单个草稿键。保存接口只写 project.json，重配音使用固定文件名。现有轨迹对比基线不能替代工程版本历史 | [前端数据来源](../../../../spec/frontend/state-management.md)、[服务文件](../../../../spec/backend/database-guidelines.md)、[template.html L234](../../../../../workbench/template.html#L234)、[server.mjs L196](../../../../../workbench/server.mjs#L196) |
+| R02、R03、R06 | 当前选择以动作段为主，画面是创作者介绍示例，无法直接把所有画面内容当作独立对象。可复用主画布和辅助画布分离的方式 | [画布规格](../../../../spec/frontend/component-guidelines.md)、[scene.js L304](../../../../../workbench/scene.js#L304)、[template.html L392](../../../../../workbench/template.html#L392) |
+| R04、R05 | 已有预设、手绘、途经点、撤销、草稿恢复和导出回归。直接拉动整条路径、点击指针加名牌、目标绑定仍需补齐。默认按钮反馈写死在 1.2 秒，光标另读点击表 | [trajectory.js L306](../../../../../workbench/trajectory.js#L306)、[scene.js L86](../../../../../workbench/scene.js#L86)、[scene.js L268](../../../../../workbench/scene.js#L268)、[verify-route.mjs L135](../../../../../workbench/verify-route.mjs#L135) |
+| R04 | 默认示例在 27.15 秒松手，后面 6 帧仍显示抓手。点击、释放与光标姿态需要逐帧核对 | [motion.js L55](../../../../../workbench/motion.js#L55)、[旧工程采样测试](../../../../../tests/workbench-motion.test.mjs#L79) |
+| R09 | 已有独立 HTML、MP4 等导出入口。先前默认中文名下载返回 404，50 秒示例配音较短时只导出 49 秒画面 | [模板导出 L689](../../../../../workbench/template.html#L689)、[编码 L82](../../../../../workbench/server.mjs#L82)、[附件查找 L188](../../../../../workbench/server.mjs#L188) |
+| R09 | HTML 依赖构建时内联的源码，只设置首帧并提供外部逐帧接口。MP4 另读磁盘场景，且渲染页和配音共用固定文件名 | [构建 L56](../../../../../workbench/build.mjs#L56)、[播放器 L699](../../../../../workbench/template.html#L699)、[服务 L49](../../../../../workbench/server.mjs#L49)、[渲染页 L68](../../../../../workbench/server.mjs#L68)、[音频 L136](../../../../../workbench/server.mjs#L136) |
+| R10、R11 | 现有 Skill 支持按需复制鼠标运行库，遇到不同内容会停止。已有离线编辑页、在工程内接入动效的用法和基于仓库的安装说明 | [安装入口](../../../../../README.md#安装)、[接入工程](../../../../../SKILL.md#接入工程)、[复制保护 L31](../../../../../scripts/add-cursor.mjs#L31) |
+| R04、R05 | 当前 24 fps 示例首次点击在 1.2 秒，时间落在两个采样帧之间。八字和普通移动的手柄与可执行操作也有区别 | [示例 L34](../../../../../workbench/project.json#L34)、[点击采样 L94](../../../../../workbench/motion.js#L94)、[特殊手柄 L205](../../../../../workbench/trajectory.js#L205) |
+| R09 | 旧页重配音成功后整表替换字幕，人工修订可能丢失 | [配音回写 L533](../../../../../workbench/template.html#L533) |
+| R12、R13 | 旧入口检查工程尺寸、时长和动作等基本数据，尚未建立可编辑对象与交付资源的完整检查 | [旧工程校验 L275](../../../../../workbench/template.html#L275) |
 
 ## 5. 验收场景
 

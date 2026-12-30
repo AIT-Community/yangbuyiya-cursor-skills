@@ -1,6 +1,6 @@
 # 第一阶段交付与验证
 
-[需求](prd.md) · [设计](design.md) · [分阶段计划](implement.md) · [实现约定](../../spec/backend/video-review.md) · [Codex 操作指南](../../../references/workbench-review.md)
+[需求](prd.md) · [设计](design.md) · [分阶段计划](implement.md) · [实现约定](../../../../spec/backend/video-review.md) · [Codex 操作指南](../../../../../references/workbench-review.md)
 
 ## 本次可用流程
 
@@ -11,7 +11,7 @@
 
 ## 验证记录
 
-在 Windows、Node.js 26.13.0、本机 Chrome、FFmpeg 与 FFprobe 环境验证。浏览器使用隔离配置，自动化回改使用明确的测试修改，通过与实际 Codex 相同的 CLI 写入。任务保持 `in_progress`，以下记录工程验证，不代替用户验收。
+在 Windows、Node.js 26.13.0、本机 Chrome、FFmpeg 与 FFprobe 环境验证。浏览器使用隔离配置，自动化回改使用明确的测试修改，通过与实际 Codex 相同的 CLI 写入。第一阶段结束时任务为 `in_progress`，以下记录工程验证，不代替用户验收。
 
 | 场景 | 输入与观察 |
 | --- | --- |

@@ -62,7 +62,7 @@
 
 | 命令 | 用途与边界 |
 | --- | --- |
-| `python -B .trellis/scripts/task.py validate .trellis/tasks/12-30-video-workbench-codex-review` | 检查两份上下文清单中的引用。 |
+| `python -B .trellis/scripts/task.py validate .trellis/tasks/archive/2026-12/12-30-video-workbench-codex-review` | 检查两份上下文清单中的引用。 |
 | `node --test "tests/*.test.mjs"` | 覆盖画布、运动、数据保护、导出、旧数据兼容与预构建安装。 |
 | `npm --prefix workbench/review run build` | 检查 TypeScript 并生成新版前端 dist。首次开发需先在该目录执行 `npm ci`。 |
 | `npm --prefix workbench/review run verify` | 运行三组浏览器验证，复验回改、画布手调、时间轴、试听、升级和导出。 |
@@ -72,8 +72,8 @@
 
 以下跨层验证结果见[第二、三阶段验证记录](phase23.md)。
 
-- [x] 按[画布验证规范](../../spec/frontend/quality-guidelines.md)和[跨层检查](../../spec/guides/cross-layer-thinking-guide.md)比对同一时刻工作台、离线 HTML、MP4 的点击落点和反馈。检查 27.15 秒松手前后，确认编辑与标注图层均未导出。
-- [x] 按[媒体验证规范](../../spec/backend/quality-guidelines.md)用 FFprobe 核对 50 秒、24 fps 示例的 1200 帧，完整解码下载文件。覆盖短配音、超长配音、导出中改稿和离线播放。
+- [x] 按[画布验证规范](../../../../spec/frontend/quality-guidelines.md)和[跨层检查](../../../../spec/guides/cross-layer-thinking-guide.md)比对同一时刻工作台、离线 HTML、MP4 的点击落点和反馈。检查 27.15 秒松手前后，确认编辑与标注图层均未导出。
+- [x] 按[媒体验证规范](../../../../spec/backend/quality-guidelines.md)用 FFprobe 核对 50 秒、24 fps 示例的 1200 帧，完整解码下载文件。覆盖短配音、超长配音、导出中改稿和离线播放。
 - [x] 在两个同名工程中分别提交意见，交叉返回结果并制造一次冲突。检查保存与普通导出不会夹带候选内容，单条失败可重试，历史可恢复。
 
 ## 风险与回滚点

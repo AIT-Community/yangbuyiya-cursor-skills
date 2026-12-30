@@ -26,7 +26,7 @@
 
 - 根目录 `node --test --test-concurrency=3 "tests/*.test.mjs"`，108 项通过，0 失败，0 跳过。
 - `npm --prefix workbench/review run build` 类型检查及生产构建通过。设置 `REVIEW_LOCAL_VOICE=1` 后分别运行 `verify-canvas.mjs`、`verify-stages.mjs`、`verify.mjs`，均通过。这三组也可用 `npm --prefix workbench/review run verify` 一起运行。旧版 `node workbench/verify-route.mjs` 通过。
-- 正式服务同时打开四份工程，验证轨迹直达页、回改对比、旧场景和普通播放。服务地址按进程生成，重启后使用新输出的地址。发布包构建及检查见[安装说明](../../../references/review-install.md)。
+- 正式服务同时打开四份工程，验证轨迹直达页、回改对比、旧场景和普通播放。服务地址按进程生成，重启后使用新输出的地址。发布包构建及检查见[安装说明](../../../../../references/review-install.md)。
 - 旧版 `workbench/project.json` 的 SHA-256 仍为 `AAD6892DE32ABAD64C855A6E06DBEC0BE17A9A34364D600FF13C124F1CC8275F`。
 
 ## 使用边界与未验证项
