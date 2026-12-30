@@ -15,6 +15,7 @@ const self = fileURLToPath(import.meta.url);
 const home = dirname(dirname(self));
 const release = 'review-release.json';
 const format = 'yangbuyiya-cursor-release';
+const defaultVersion = '1.0.0';
 const versionPattern = /^\d+\.\d+\.\d+$/;
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const readJSON = file => JSON.parse(readFileSync(file, 'utf8'));
@@ -173,7 +174,7 @@ function smoke(root) {
   }
 }
 
-export function pack(out, version = '3.0.0') {
+export function pack(out, version = defaultVersion) {
   check(versionPattern.test(version), '版本号应为三段数字');
   const dest = resolve(out);
   check(!existsSync(dest), '发布目录已存在，请使用新目录');
@@ -304,7 +305,7 @@ export function manage(command, destination, source = home) {
 }
 
 const usage = [
-  'node scripts/review-install.mjs pack <发布目录> [--version 3.0.0]',
+  `node scripts/review-install.mjs pack <发布目录> [--version ${defaultVersion}]`,
   'node scripts/review-install.mjs doctor [安装目录]',
   'node scripts/review-install.mjs install|upgrade <安装目录> [--from 发布目录]',
   'node scripts/review-install.mjs rollback|uninstall <安装目录>',

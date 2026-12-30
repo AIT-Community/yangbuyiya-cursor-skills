@@ -24,8 +24,11 @@ test('AC20 纯发行目录可启动，检测缺少的可选依赖，保护定制
   const cli = join(dest, 'scripts', 'video-review.mjs');
   const installer = join(dest, 'scripts', 'review-install.mjs');
   const manifest = join(release, 'review-release.json');
-  assert.equal(pack(release).version, '3.0.0');
+  assert.equal(pack(release).version, '1.0.0');
   const info = JSON.parse(readFileSync(manifest));
+  assert.equal(info.version, '1.0.0');
+  assert.equal(info.engine, 3);
+  assert.equal(info.schema, 1);
   // README images and guides must also work in a stand-alone, offline release.
   const readme = readFileSync(join(release, 'README.md'), 'utf8');
   for (const match of readme.matchAll(/\]\(([^)\s]+)\)|(?:href|src)="([^"]+)"/g)) {
@@ -38,7 +41,7 @@ test('AC20 纯发行目录可启动，检测缺少的可选依赖，保护定制
   for(const name of ['studio.json','assets/studio-voice.mp3','studio-check.mjs','hands.js','player-v2.js'])assert.ok(info.files['workbench/review/runtime/'+name]);
   for (const item of ['workbench/exports', 'videos', 'workbench/review/src', 'workbench/review/node_modules', '.trellis'])
     assert.equal(existsSync(join(release, item)), false);
-  assert.equal(manage('install', dest, release).version, '3.0.0');
+  assert.equal(manage('install', dest, release).version, '1.0.0');
   const missing = join(temp, 'not-installed');
   const doctor = JSON.parse(run(installer, ['doctor'], {
     FFMPEG_PATH: missing, FFPROBE_PATH: missing, PYTHON_PATH: missing,
@@ -71,7 +74,7 @@ test('AC20 纯发行目录可启动，检测缺少的可选依赖，保护定制
   const key = 'workbench/review/runtime/demo.json';
   const file = join(release, key);
   const saved = readFileSync(file);
-  info.version = '3.0.1';
+  info.version = '1.0.1';
   writeFileSync(file, '{}');
   assert.throws(() => manage('upgrade', dest, release), /损坏/);
   const publish = () => {
@@ -84,9 +87,9 @@ test('AC20 纯发行目录可启动，检测缺少的可选依赖，保护定制
   writeFileSync(file, saved);
   publish();
   const upgrade = manage('upgrade', dest, release);
-  assert.equal(upgrade.version, '3.0.1');
+  assert.equal(upgrade.version, '1.0.1');
   assert.ok(existsSync(join(upgrade.backup, 'scripts', 'video-review.mjs')));
-  assert.equal(manage('rollback', dest).version, '3.0.0');
+  assert.equal(manage('rollback', dest).version, '1.0.0');
   assert.equal(JSON.parse(run(cli, ['check', project])).ok, true);
   manage('uninstall', dest);
   assert.equal(existsSync(dest), false);

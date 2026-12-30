@@ -30,6 +30,15 @@
 
 ## 快速开始
 
+**在 Codex 当中输入下面信息即可快速安装**
+
+```text
+帮我下载这个skills
+https://github.com/yangbuyiya/yangbuyiya-cursor
+```
+
+也可以 [下载 v1.0.0 正式版 ZIP](https://github.com/yangbuyiya/yangbuyiya-cursor/releases/download/v1.0.0/yangbuyiya-cursor-v1.0.0.zip)，按[安装说明](#安装)手动安装。
+
 **已经安装 Skill** 的用户可以直接把这段话发给 Codex。
 
 > 用 $yangbuyiya-cursor 做一段 15 秒的产品演示。鼠标从右侧入场，点一下「新建」，抓住卡片拖到「已完成」，最后拉开下一幕。加上中文旁白和字幕，做好后打开工作台，保留可编辑工程。
@@ -108,16 +117,14 @@ node scripts/video-review.mjs open "$project"
 
 ## 安装
 
-只体验样片可以直接用上面的[快速开始](#快速开始)。要让 Codex 在不同项目里使用这个 Skill，可在仓库根目录打包并安装到个人技能目录。
+下载 [yangbuyiya-cursor-v1.0.0.zip](https://github.com/yangbuyiya/yangbuyiya-cursor/releases/download/v1.0.0/yangbuyiya-cursor-v1.0.0.zip) 并解压。打开含有 `SKILL.md` 的 `yangbuyiya-cursor` 目录，在该目录的终端运行以下命令。需要 Node.js 20 或更高版本，无需运行 npm。
 
-```powershell
-node scripts/review-install.mjs pack ../cursor-release
-node scripts/review-install.mjs install "$HOME/.agents/skills/yangbuyiya-cursor" --from ../cursor-release
+```sh
+node scripts/review-install.mjs install "$HOME/.agents/skills/yangbuyiya-cursor"
+node scripts/review-install.mjs doctor "$HOME/.agents/skills/yangbuyiya-cursor"
 ```
 
-发布目录和安装目标请使用新路径。已下载预构建包、已有同名目录或需要升级时，参见[安装、升级与回滚](references/review-install.md)。
-
-运行 `node scripts/review-install.mjs doctor` 可以检查本机环境。
+看到 `installed` 和 `workbench` 均为 `true`，即可在 Codex 中使用 `$yangbuyiya-cursor`。已有同名目录时请保留原件。源码打包、测试版并行试用及升级步骤见[安装、升级与回滚](references/review-install.md)。
 
 | 可选功能 | 需要准备 |
 | --- | --- |
