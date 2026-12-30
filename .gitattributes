@@ -7,3 +7,33 @@
 # picking either side (task state lives in task.json, not index.md). See
 # .trellis/spec/cli/backend/directory-structure.md for details.
 .trellis/workspace/*/journal-*.md merge=union
+
+# Release manifests and saved projects verify the exact bytes of these files.
+# Keep checkouts consistent even with core.autocrlf enabled on Windows.
+/LICENSE text eol=lf
+/*.md text eol=lf
+/agents/openai.yaml text eol=lf
+/references/*.md text eol=lf
+/scripts/*.mjs text eol=lf
+/workbench/** text=auto eol=lf
+/assets/cursor/** text=auto eol=lf
+*.gif binary
+*.mp3 binary
+*.wav binary
+
+# The original builder embeds the following CRLF modules without rewriting
+# them. Its two generated outputs contain both LF and CRLF by design.
+/scripts/add-cursor.mjs text eol=crlf
+/references/paths.md text eol=crlf
+/assets/cursor/package.json text eol=crlf
+/assets/cursor/svg/*.svg text eol=crlf
+/assets/cursor/bezier.js text eol=crlf
+/assets/cursor/drag-swing.mjs text eol=crlf
+/assets/cursor/figure-eight.js text eol=crlf
+/assets/cursor/flight.js text eol=crlf
+/assets/cursor/index.js text eol=crlf
+/assets/cursor/interpolate.js text eol=crlf
+/assets/cursor/route.js text eol=crlf
+/assets/cursor/sequence.js text eol=crlf
+/workbench/index.html -text !eol whitespace=cr-at-eol
+/workbench/runtime.bundle.js -text !eol whitespace=cr-at-eol
