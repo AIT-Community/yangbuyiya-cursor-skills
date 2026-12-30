@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/backend/video-review.md", "reason": "回归独立工程、候选审核、失败重试与导出来源"}
+{"file": ".trellis/spec/frontend/quality-guidelines.md", "reason": "核查轨迹、撤销、重开与独立 HTML 回归"}
+{"file": ".trellis/spec/backend/quality-guidelines.md", "reason": "核查保存结果、音画时长和附件实际可用性"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "核对鼠标与目标的点击反馈及可视化边界"}
+{"file": ".trellis/spec/frontend/visual-editing.md", "reason": "复验手势、轨道、试听、失败保护与首个反馈帧"}

@@ -1,0 +1,7 @@
+{"file": ".trellis/spec/backend/video-review.md", "reason": "沿用第一阶段工程、版本、标注与导出契约"}
+{"file": ".trellis/spec/frontend/state-management.md", "reason": "核对浏览器草稿、当前工程、撤销和版本来源"}
+{"file": ".trellis/spec/frontend/component-guidelines.md", "reason": "区分画面、控件与不应进入成片的辅助层"}
+{"file": ".trellis/spec/frontend/type-safety.md", "reason": "保留工程坐标、定时途经点和拖拽时间含义"}
+{"file": ".trellis/spec/backend/database-guidelines.md", "reason": "核对独立工程及保存、导出和配音的文件边界"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "核对编辑、采样和两种导出路径的一致性"}
+{"file": ".trellis/spec/frontend/visual-editing.md", "reason": "遵循画布手调、事件采样、媒体与写入重试约定"}
