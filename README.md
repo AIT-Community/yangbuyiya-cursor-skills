@@ -139,4 +139,10 @@ node scripts/review-install.mjs doctor "$HOME/.agents/skills/yangbuyiya-cursor"
 - [Codex 制作与回改](references/workbench-review.md) · 分镜、意见批次、素材找回和旧工程迁移
 - [动效接入示例](references/usage.md) · [运动路径 API](references/paths.md) · [Skill 说明](SKILL.md)
 
-[MIT License](LICENSE) · © 2026 yangbuyiya
+## 致谢
+
+本项目基于 [守拙鼠标动效（Shouzhuo-Cursor-Skill）](https://github.com/Shouzhuo03/Shouzhuo-Cursor-Skill) 进行二次开发。感谢 [守拙Shouzhuo](https://github.com/Shouzhuo03) 开源鼠标动效代码和演示素材，让我们得以沿用原作中自然的微弧移动、点击回弹和惯性拖拽。
+
+在此基础上，yangbuyiya-cursor 加入了手势自动切换、组合拖拽和分镜转场，并提供可直接在画面上标注、交给 Codex 修改和逐条对比结果的视频工作台。
+
+[MIT License](LICENSE) · © 2026 守拙Shouzhuo、yangbuyiya
