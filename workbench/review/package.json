@@ -1,0 +1,22 @@
+{
+  "name": "yangbuyiya-video-review",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "vue-tsc --noEmit",
+    "build": "npm run check && vite build",
+    "test": "node --test ../../tests/review-*.test.mjs",
+    "verify": "node verify.mjs && node verify-canvas.mjs && node verify-stages.mjs"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "^6.0.1",
+    "konva": "^10.0.0",
+    "lucide-vue-next": "^0.562.0",
+    "playwright-core": "^1.57.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.3.0",
+    "vue": "^3.5.25",
+    "vue-tsc": "^3.2.0",
+    "prettier": "^3.7.4"
+  }
+}

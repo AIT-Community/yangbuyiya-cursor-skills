@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync, mkdtempSync, readFileSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { manage, pack } from '../scripts/review-install.mjs';
+
+function run(script, args, env = {}) {
+  return execFileSync(process.execPath, [script, ...args], {
+    encoding: 'utf8', timeout: 30000, windowsHide: true, env: { ...process.env, NODE_PATH: '', ...env },
+  }).trim();
+}
+
+test('AC20 纯发行目录可启动，检测缺少的可选依赖，保护定制和在途任务，失败升级可回滚，卸载保留工程', async t => {
+  const temp = mkdtempSync(join(tmpdir(), 'cursor-install-'));
+  t.after(() => {
+    if (dirname(temp) === tmpdir()) rmSync(temp, { recursive: true, force: true, maxRetries: 3 });
+  });
+  const release = join(temp, '测试发布包');
+  const dest = join(temp, '技能目录');
+  const cli = join(dest, 'scripts', 'video-review.mjs');
+  const installer = join(dest, 'scripts', 'review-install.mjs');
+  const manifest = join(release, 'review-release.json');
+  assert.equal(pack(release).version, '2.0.0');
+  const info = JSON.parse(readFileSync(manifest));
+  assert.ok(info.files['workbench/review/runtime/player-v1.js']);
+  assert.ok(info.files['workbench/review/runtime/demo.json']);
+  for (const item of ['workbench/exports', 'videos', 'workbench/review/src', 'workbench/review/node_modules', '.trellis'])
+    assert.equal(existsSync(join(release, item)), false);
+  assert.equal(manage('install', dest, release).version, '2.0.0');
+  const missing = join(temp, 'not-installed');
+  const doctor = JSON.parse(run(installer, ['doctor'], {
+    FFMPEG_PATH: missing, FFPROBE_PATH: missing, PYTHON_PATH: missing,
+  }));
+  assert.equal(doctor.installed, true);
+  assert.equal(doctor.workbench, true);
+  assert.equal(doctor.mp4, false);
+  assert.equal(doctor.onlineSpeech, false);
+  const project = run(cli, ['new', '独立视频', '--root', join(temp, 'videos')]);
+  const original = readFileSync(join(project, 'project.json'));
+  assert.equal(JSON.parse(run(cli, ['check', project])).ok, true);
+  assert.throws(() => manage('uninstall', project), /受管理/);
+  const custom = join(dest, 'SKILL.md');
+  const before = readFileSync(custom);
+  writeFileSync(custom, '本地内容');
+  assert.throws(() => manage('upgrade', dest, release), /定制/);
+  assert.equal(readFileSync(custom, 'utf8'), '本地内容');
+  writeFileSync(custom, before);
+  const extra = join(dest, '自定义场景.js');
+  writeFileSync(extra, '用户文件');
+  assert.throws(() => manage('uninstall', dest), /额外文件/);
+  assert.equal(readFileSync(extra, 'utf8'), '用户文件');
+  unlinkSync(extra);
+  const installed = await import(pathToFileURL(installer));
+  installed.markRunning();
+  assert.throws(() => manage('upgrade', dest, release), /仍在运行/);
+  unlinkSync(join(temp, '.技能目录.review-control', 'running-' + process.pid));
+
+  // The candidate has a consistent checksum, but its application cannot boot.
+  const key = 'workbench/review/runtime/demo.json';
+  const file = join(release, key);
+  const saved = readFileSync(file);
+  info.version = '2.0.1';
+  writeFileSync(file, '{}');
+  assert.throws(() => manage('upgrade', dest, release), /损坏/);
+  const publish = () => {
+    info.files[key] = createHash('sha256').update(readFileSync(file)).digest('hex');
+    writeFileSync(manifest, JSON.stringify(info));
+  };
+  publish();
+  assert.throws(() => manage('upgrade', dest, release), /启动检查失败/);
+  assert.equal(JSON.parse(run(cli, ['check', project])).ok, true);
+  writeFileSync(file, saved);
+  publish();
+  const upgrade = manage('upgrade', dest, release);
+  assert.equal(upgrade.version, '2.0.1');
+  assert.ok(existsSync(join(upgrade.backup, 'scripts', 'video-review.mjs')));
+  assert.equal(manage('rollback', dest).version, '2.0.0');
+  assert.equal(JSON.parse(run(cli, ['check', project])).ok, true);
+  manage('uninstall', dest);
+  assert.equal(existsSync(dest), false);
+  assert.deepEqual(readFileSync(join(project, 'project.json')), original);
+});
