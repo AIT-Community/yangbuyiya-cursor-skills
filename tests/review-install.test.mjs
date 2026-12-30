@@ -26,6 +26,13 @@ test('AC20 纯发行目录可启动，检测缺少的可选依赖，保护定制
   const manifest = join(release, 'review-release.json');
   assert.equal(pack(release).version, '3.0.0');
   const info = JSON.parse(readFileSync(manifest));
+  // README images and guides must also work in a stand-alone, offline release.
+  const readme = readFileSync(join(release, 'README.md'), 'utf8');
+  for (const match of readme.matchAll(/\]\(([^)\s]+)\)|(?:href|src)="([^"]+)"/g)) {
+    const path = (match[1] || match[2]).split('#')[0];
+    if (!path || /^(?:https?:|mailto:)/.test(path)) continue;
+    assert.ok(info.files[path], '发布包缺少 README 引用的文件 ' + path);
+  }
   assert.ok(info.files['workbench/review/runtime/player-v1.js']);
   assert.ok(info.files['workbench/review/runtime/demo.json']);
   for(const name of ['studio.json','assets/studio-voice.mp3','studio-check.mjs','hands.js','player-v2.js'])assert.ok(info.files['workbench/review/runtime/'+name]);

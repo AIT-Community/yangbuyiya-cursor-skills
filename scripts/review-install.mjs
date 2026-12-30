@@ -64,8 +64,10 @@ const members = (prefix, names) => names.split(' ').map(name => prefix + name);
 const staticFiles = [
   'LICENSE', 'README.md', 'SKILL.md', 'agents/openai.yaml',
   ...members('scripts/', 'video-review.mjs add-cursor.mjs review-install.mjs'),
-  ...members('references/', 'paths.md usage.md workbench-review.md review-install.md'),
+  ...members('references/', 'paths.md usage.md workbench-guide.md workbench-review.md review-install.md'),
+  ...members('assets/', 'logo.png cursor-all.png'),
   ...members('demos/', 'click.gif drag.gif point.gif tag.gif'),
+  ...members('demos/', 'paper-flight.png workbench.gif workbench.png trajectory.png transition.png annotate.png compare.png timeline.png audio.png'),
   ...members('assets/cursor/', 'LICENSE package.json cursor-spec.json bezier.js cursor-rig.js cursors.js drag-swing.mjs figure-eight.js flight.js index.js interpolate.js pointer.js route.js sequence.js'),
   ...members('assets/cursor/svg/', 'cursor-arrow-yangbuyiya-blue.svg cursor-arrow.svg cursor-grab.svg'),
   ...members('workbench/', 'build.mjs index.html motion.js project.json runtime.bundle.js scene.js server.mjs sketch.js template.html trajectory.js'),

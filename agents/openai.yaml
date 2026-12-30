@@ -1,4 +1,7 @@
 interface:
   display_name: "yangbuyiya 鼠标动效"
   short_description: "制作带鼠标动效的视频，框选画面交给 Codex 修改，逐条对比并确认"
+  icon_small: "./assets/logo.png"
+  icon_large: "./assets/logo.png"
+  brand_color: "#2F81F7"
   default_prompt: "用 $yangbuyiya-cursor 优化动画里的鼠标，保留原来的落点和点击时间。"
