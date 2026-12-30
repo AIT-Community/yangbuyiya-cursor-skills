@@ -5,7 +5,7 @@ import {
 } from 'node:fs';
 import { basename, extname, join, resolve } from 'node:path';
 import { check, checksum } from './runtime/check.mjs';
-import { requireFullEdit } from './project.mjs';
+import { requireFullEdit, runtimeInfo } from './project.mjs';
 import { ensure } from './store-io.mjs';
 import { convert, mediaInput, probe } from './export-media.mjs';
 
@@ -34,6 +34,7 @@ function references(video, id) {
     .map(c => globalThis.ReviewPlayer.eventTime(c.at, video.fps) + (c.soundOffset ?? 0));
   return video.scenes.filter(scene => scene.elements.some(e => e.asset === id) ||
     (video.audio === id && scene.start < clip.end && scene.end > clip.start) ||
+    (video.music?.asset === id && scene.start < video.music.end && scene.end > video.music.start) ||
     sounds.some(t => t >= scene.start && t < scene.end)).map(scene => scene.id);
 }
 
@@ -186,6 +187,50 @@ function verifyReplacement(file, asset, data, ext) {
   convert([...mediaInput(file), '-map', stream, '-f', 'null', '-'], undefined, '解码替换素材');
 }
 
+// Decode the selected portion to a local audio-only copy. A file name from the
+// browser is never used as a path. Undo and old versions keep the previous track.
+export function prepareMusic(root, video, file) {
+  requireFullEdit(root, video);
+  ensure(runtimeInfo(root, video).studio, '导入背景音乐需要升级副本');
+  const upload = uploaded(file ?? {});
+  ensure(extensions.audio.includes(extname(upload.name).toLowerCase()), '请选择音频文件');
+  const input = destination(root, 'audio/' + randomUUID() + '.input', true);
+  const output = input + '.wav';
+  writeFileSync(input, upload.read(), { flag: 'wx' });
+  try {
+    const { streams } = probe(input);
+    ensure(streams.length === 1 && streams[0].codec_type === 'audio', '请选择仅含一条音轨的音乐文件');
+    convert([...mediaInput(input), '-map', '0:a:0', '-map_metadata', '-1', '-t', String(video.duration),
+      '-ac', '2', '-ar', '48000', '-c:a', 'pcm_s16le', '-n', output], undefined, '导入背景音乐');
+    const duration = Number(probe(output).streams[0].duration);
+    ensure(Number.isFinite(duration) && duration >= 1 / video.fps, '背景音乐长度不足一帧');
+    const sha256 = checksum(readFileSync(output));
+    const asset = { id: 'music-' + sha256, type: 'audio', path: 'audio/' + sha256 + '.wav', sha256, duration };
+    const next = structuredClone(video);
+    next.assets ??= [];
+    const prior = next.assets.find(a => a.id === asset.id);
+    if (prior) ensure(prior.type === 'audio' && prior.sha256 === sha256 && prior.path === asset.path, '音乐素材标识冲突');
+    else next.assets.push(asset);
+    const end = Math.min(duration, next.duration);
+    const fadeIn = Math.min(next.music?.fadeIn ?? .12, end / 3);
+    next.music = {
+      asset: asset.id, start: 0, end, inPoint: 0, volume: next.music?.volume ?? .35,
+      fadeIn, fadeOut: Math.min(next.music?.fadeOut ?? .8, end - fadeIn),
+      duck: next.music?.duck ?? !!next.audio,
+    };
+    const report = check(next);
+    ensure(report.ok, '背景音乐无法导入，' + report.errors.join('，'));
+    const target = destination(root, asset.path);
+    const info = stat(target);
+    if (info) ensure(info.isFile() && checksum(readFileSync(target)) === sha256, '音乐素材文件已被占用');
+    else linkSync(output, target);
+    return next;
+  } finally {
+    unlinkSync(input);
+    if (stat(output)) unlinkSync(output);
+  }
+}
+
 // 显式采用不同内容时只给出新的草稿。调用方负责按版本和手调权限保存。
 export function adoptReplacement(root, video, id, file) {
   requireFullEdit(root, video);
@@ -206,6 +251,7 @@ export function adoptReplacement(root, video, id, file) {
     '新素材标识与工程已有内容冲突');
   else next.assets.push(asset);
   if (next.audio === id) next.audio = asset.id;
+  if (next.music?.asset === id) next.music.asset = asset.id;
   for (const scene of next.scenes) {
     for (const el of scene.elements) {
       if (el.asset !== id) continue;

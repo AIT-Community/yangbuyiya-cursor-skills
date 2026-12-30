@@ -1,16 +1,36 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue'
+import { computed, reactive, ref, shallowRef, watch } from 'vue'
 import { api, clone, type Video, type State } from './model'
+import MixControl from './MixControl.vue'
+import MusicImport from './MusicImport.vue'
 const p = defineProps<{ video: Video; state: State; index: number; busy: boolean }>()
 const emit = defineEmits<{ change: [v: Video]; seek: [time: number]; tip: [text: string] }>()
 const cues = computed(() => p.video.cues || [])
 const voice = ref(p.video.narration?.voice || 'local-zh-CN')
 const rate = ref(Number.parseInt(p.video.narration?.rate || '+0%'))
 const idx = ref(0),
-  caption = ref(''),
-  lines = ref<string[]>([]),
   saving = ref(false)
 const cue = computed(() => cues.value[idx.value])
+// Mix edits replace the video snapshot. Unsent words belong to the cue, not that snapshot.
+const cueId = (i: number) => cues.value[i]?.id || String(i)
+const scripts = computed(() => {
+  const byId = new Map(p.video.narration?.lines.map((line) => [line.id, line.text]))
+  return cues.value.map((c, i) => byId.get(cueId(i)) || c.text)
+})
+const captions = reactive(new Map<string, string>())
+const words = reactive(new Map<string, string>())
+function textDraft(edits: Map<string, string>, current: () => string) {
+  return computed({
+    get: () => edits.get(cueId(idx.value)) ?? current(),
+    set: (value: string) => {
+      const id = cueId(idx.value)
+      if (value === current()) edits.delete(id)
+      else edits.set(id, value)
+    },
+  })
+}
+const caption = textDraft(captions, () => cue.value?.text || '')
+const script = textDraft(words, () => scripts.value[idx.value] || '')
 type Take = {
   video: Video
   changes: { i: number; start: number; old: number; end: number; caption: string; script: string }[]
@@ -24,15 +44,16 @@ watch(
 )
 watch(
   () => p.video,
-  (v) => {
-    lines.value = cues.value.map(
-      (c, i) => v.narration?.lines.find((line) => line.id === (c.id || String(i)))?.text || c.text,
-    )
+  () => {
     take.value = undefined
+    if (idx.value >= cues.value.length) idx.value = 0
+    cues.value.forEach((c, i) => {
+      const id = cueId(i)
+      if (captions.get(id)?.trim() === c.text) captions.delete(id)
+      if (words.get(id)?.trim() === scripts.value[i]) words.delete(id)
+    })
   },
-  { immediate: true },
 )
-watch(cue, (c) => (caption.value = c?.text || ''), { immediate: true })
 function edit() {
   if (!cue.value || !caption.value.trim()) return
   const v = clone(p.video)
@@ -57,7 +78,7 @@ async function audition(only?: number) {
       voice: voice.value,
       rate: (rate.value >= 0 ? '+' : '') + rate.value + '%',
       only,
-      lines: lines.value,
+      lines: scripts.value.map((text, i) => words.get(cueId(i)) ?? text),
     })
     if (video !== p.video) return emit('tip', '工程已更新，请重新试听')
     take.value = result
@@ -73,6 +94,20 @@ function choose(i: number) {
 }
 </script>
 <template>
+  <MusicImport
+    v-if="state.capabilities?.studio"
+    :state="state"
+    :video="video"
+    :busy="busy || saving || !!take"
+    @change="emit('change', $event)"
+    @tip="emit('tip', $event)"
+  />
+  <MixControl
+    v-if="state.capabilities?.studio"
+    :video="video"
+    :busy="busy || saving || !!take"
+    @change="emit('change', $event)"
+  />
   <div class="speech" v-if="cue">
     <label
       >当前字幕<select :value="idx" @change="choose(Number(($event.target as HTMLSelectElement).value))">
@@ -90,7 +125,7 @@ function choose(i: number) {
       </button>
       <p>修改字幕不会重新配音。拖动字幕轨道两端可调整起止时间。</p>
       <hr />
-      <label>这段的解说词<textarea v-model="lines[idx]" :disabled="saving || cue.locked" /></label>
+      <label>这段的解说词<textarea v-model="script" :disabled="saving || cue.locked" /></label>
       <label
         >声线<select v-model="voice" :disabled="saving">
           <option value="local-zh-CN">本机中文 · Windows</option>

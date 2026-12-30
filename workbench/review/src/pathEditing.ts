@@ -5,10 +5,11 @@ export type Sample = Point & { t: number }
 export type Hit = Sample & { ambiguous: boolean }
 export type End = 'from' | 'to' | 'origin'
 export type Handle = Point & {
-  key: End | 'via' | 'pin' | 'span' | 'arc'
+  key: End | 'via' | 'pin' | 'span' | 'arc' | 'grip' | 'bend'
   label: string
   index?: number
   time?: number
+  guides?: [Point, Point]
 }
 type Via = NonNullable<Motion['via']>[number]
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y)
@@ -85,23 +86,43 @@ export function handles(m: Motion, path: Sample[]): Handle[] {
       { ...a, key: 'origin', label: '心' },
       { x: a.x + (m.span ?? 220) / 2, y: a.y, key: 'span', label: '宽' },
     ]
+  const grip = m.type === 'drag' && m.grip && m.effect !== 'enter'
   const points: Handle[] = [
-    { ...a, key: 'from', label: '起', time: a.t },
-    { ...b, key: 'to', label: '终', time: b.t },
+    { ...a, key: grip ? 'grip' : 'from', label: grip ? '抓' : '起', time: a.t },
+    { ...b, key: 'to', label: m.type === 'drag' ? '放' : '终', time: b.t },
   ]
   const times = viaTimes(m, path)
   for (const [index, v] of (m.via ?? []).entries())
     points.push({ ...viaPoint(v), key: 'via', index, label: String(index + 1), time: times[index] })
-  if (m.type === 'drag') {
+  if (m.type === 'drag' && !m.grip) {
     const [x, y] = m.pin ?? [0, -80]
     points.push({ key: 'pin', x: a.x - x, y: a.y - y, label: '挂' })
-  } else if (!m.via?.length && distance(a, b) > 1 && m.arc !== 0 && m.path !== 's') {
-    const bend = m.arc ?? 0.16
+  } else if (
+    !m.via?.length &&
+    distance(a, b) > 1 &&
+    (m.arc ?? (m.physics === 'rigid' ? 0 : 1)) !== 0 &&
+    m.path !== 's'
+  ) {
+    const bend = m.arc ?? (m.type === 'drag' ? -0.09 : 0.16)
     points.push({
       key: 'arc',
       x: (a.x + b.x) / 2 - (b.y - a.y) * bend,
       y: (a.y + b.y) / 2 + (b.x - a.x) * bend,
       label: '弧',
+    })
+  }
+  // A pulled section is independent of its timed neighbours. Give it
+  // its own handle instead of re-fitting the entire trajectory.
+  const nearest = (t: number) => path.reduce((p, q) => (Math.abs(q.t - t) < Math.abs(p.t - t) ? q : p))
+  for (const [index, bend] of (m.bends ?? []).entries()) {
+    const at = a.t + bend.at
+    points.push({
+      ...nearest(at),
+      key: 'bend',
+      index,
+      label: '调',
+      time: at,
+      guides: [nearest(a.t + bend.from), nearest(a.t + bend.to)],
     })
   }
   return points
@@ -147,14 +168,34 @@ export function limits(v: Video, m: Motion, path: Sample[], t: number) {
 }
 
 export function pull(v: Video, m: Motion, path: Sample[], t: number, dx: number, dy: number) {
+  if (
+    v.cursor?.clicks?.some(
+      (c) =>
+        (c.target || c.fixed || c.locked) && Math.abs(window.ReviewPlayer.eventTime(c.at, v.fps) - t) < 1e-7,
+    )
+  )
+    throw Error('该帧已有点击，请调整锚点或解除绑定')
+  // A single drag leg has a quadratic bow. Project the pointer onto the
+  // perpendicular through the original point. Changing the bow preserves
+  // the grab, release, timing and physics of the bound object.
+  if (m.type === 'drag' && m.grip && !m.via?.length) {
+    const a = path[0],
+      b = path[path.length - 1],
+      x = b.x - a.x,
+      y = b.y - a.y
+    const lengthSquared = x * x + y * y
+    if (lengthSquared < 1) throw Error('请先将抓点和落点分开')
+    const q = window.ReviewPlayer.path(v, m)(t)
+    const u = ((q.x - a.x) * x + (q.y - a.y) * y) / lengthSquared
+    if (u < 0.025 || u > 0.975) throw Error('请拖动抓取点或落点，或在轨迹中间拉线')
+    const offset = ((q.y + dy - a.y) * x - (q.x + dx - a.x) * y) / lengthSquared
+    m.arc = Math.min(0.8, Math.max(-0.8, offset / (2 * u * (1 - u))))
+    return
+  }
   if (!normal(m)) throw Error('请使用此动作的专用手柄或参数')
   const start = path[0].t,
     end = path[path.length - 1].t
   if (t <= start + 1e-7 || t >= end - 1e-7) throw Error('请拖动起点或终点手柄')
-  if (
-    v.cursor?.clicks?.some((c) => c.target && Math.abs(window.ReviewPlayer.eventTime(c.at, v.fps) - t) < 1e-7)
-  )
-    throw Error('该帧已有点击，请调整锚点或解除绑定')
   if (viaTimes(m, path).some((time) => Math.abs(time - t) < 1e-7))
     throw Error('请直接拖动编号点，其他时刻可拉动路径')
   const { from, to } = limits(v, m, path, t)
@@ -177,10 +218,14 @@ export function setEndpoint(
   if (typeof old === 'string' && !explicit) throw Error('落点已绑定，请先调整锚点或解除绑定')
   const list = v.cursor!.motions!
   m[key] = value
+  // A bound drag has a generated approach and release. An accidental
+  // coordinate match must not move a neighbouring action or its click.
+  if (m.grip) return
   for (const direction of [-1, 1]) {
     if ((key === 'from' && direction > 0) || (key === 'to' && direction < 0)) continue
     for (let i = list.indexOf(m) + direction; list[i]; i += direction) {
       const next = list[i]
+      if (next.grip) break
       const side = next.type === 'figureEight' ? 'origin' : direction < 0 ? 'to' : 'from'
       const prior = next[side]
       if (
@@ -198,6 +243,7 @@ export function setEndpoint(
 
 export function editVia(m: Motion, i: number, p: Point, t?: number) {
   const old = m.via![i]
+  if (!Array.isArray(old) && old.fixed && viaTime(m, old) !== t) throw Error('请先解除途经点的固定时刻')
   if (Array.isArray(old)) m.via![i] = t == null ? [p.x, p.y] : [p.x, p.y, t]
   else {
     Object.assign(old, { x: p.x, y: p.y })
@@ -216,6 +262,17 @@ export function dragHandle(v: Video, m: Motion, path: Sample[], handle: Handle, 
   if (key === 'via') {
     const i = handle.index!
     editVia(m, i, { x, y }, viaTime(m, m.via![i]))
+  } else if (key === 'grip') {
+    if (!m.target) throw Error('请先指定抓取对象')
+    const box = window.ReviewPlayer.gripBox(v, m.target, m.id)
+    if (!box || box.w <= 0 || box.h <= 0) throw Error('抓取对象在起始帧不可见')
+    const u = (n: number) => Math.max(0, Math.min(1, n))
+    m.grip = [u((x - box.x) / box.w), u((y - box.y) / box.h)]
+    if (Array.isArray(m.from)) m.from = [box.x + m.grip[0] * box.w, box.y + m.grip[1] * box.h]
+  } else if (key === 'bend') {
+    const bend = m.bends![handle.index!]
+    bend.dx += dx
+    bend.dy += dy
   } else if (key === 'pin') m.pin = [a.x - x, a.y - y]
   else if (key === 'span') m.span = Math.max(1, 2 * Math.abs(x - a.x))
   else if (key === 'arc') {
@@ -260,6 +317,8 @@ export function addPoint(m: Motion, path: Sample[], point?: Sample) {
 
 export function preset(m: Motion, mode: 'line' | 'arc' | 's' | 'route', points: Point[] = []) {
   if (!normal(m)) throw Error('请使用专用动作参数')
+  if (m.via?.some((point) => !Array.isArray(point) && point.fixed))
+    throw Error('请先解除固定途经点，再替换路径')
   delete m.bends
   delete m.via
   delete m.path

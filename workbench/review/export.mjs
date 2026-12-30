@@ -7,7 +7,7 @@ import { join, dirname } from 'node:path';
 import { check } from './runtime/check.mjs';
 import { legacyPlayback } from './runtime/legacy.mjs';
 import { assetPath, checksum, runtimeInfo, trustedScript } from './project.mjs';
-import { checkPictureLayers, convert, renderMedia } from './export-media.mjs';
+import { checkPictureLayers, convert, renderMedia, withCanvas } from './export-media.mjs';
 import { mixAudio } from './export-audio.mjs';
 import { pngData, videoClips } from './export-clips.mjs';
 import { videoPage } from './export-player.mjs';
@@ -45,7 +45,11 @@ function snapshot(video, format) {
   guard(video);
   const project = format === 'json';
   const info = project ? ' name locked' : '';
-  const result = fields(video, 'width height fps duration audio' + (project ? ' runtime' : ''));
+  const result = fields(video, 'width height fps duration audio audioVolume effectsVolume' + (project ? ' runtime' : ''));
+  if (video.music) {
+    guard(video.music);
+    result.music = fields(video.music, 'asset start end inPoint volume fadeIn fadeOut duck');
+  }
   if (video.legacy) result.legacy = legacyPlayback(video.legacy);
   if (video.audioClip) result.audioClip = fields(video.audioClip, 'start end inPoint');
   if (project && video.narration) {
@@ -56,6 +60,14 @@ function snapshot(video, format) {
   result.scenes = video.scenes.map(scene => {
     guard(scene);
     const copy = fields(scene, 'id start end background' + info);
+    if (scene.groups) copy.groups=scene.groups.map(g=>{
+      guard(g);
+      return {...fields(g,'id'+info),members:[...g.members]};
+    });
+    if (scene.transition) {
+      guard(scene.transition);
+      copy.transition=fields(scene.transition,'type direction duration guide source target');
+    }
     if (scene.camera) {
       copy.camera = fields(scene.camera, 'x y zoom');
       copyKeys(scene.camera, copy.camera, ['x', 'y', 'zoom']);
@@ -88,13 +100,13 @@ function snapshot(video, format) {
   if (video.cursor) {
     const cursor = video.cursor;
     guard(cursor);
-    result.cursor = fields(cursor, 'id size theme ripple' + info);
+    result.cursor = fields(cursor, 'id size theme ripple gesture express' + info);
     if (cursor.tag) {
       guard(cursor.tag);
       result.cursor.tag = fields(cursor.tag, 'id text color dx dy start end' + info);
     }
     result.cursor.motions = (cursor.motions || []).map(m => {
-      const move = fields(m, 'id type start at duration from to pin arc curve origin span target tilt swing settle' +
+      const move = fields(m, 'id type start at duration from to pin arc curve origin span target tilt swing settle grip physics effect landing flight gesture' +
         ' size motion path timing carry heading turnSec minScale fromTiltDeg toTiltDeg maxTiltDeg' + info);
       if (m.via) move.via = m.via.map(point => Array.isArray(point) ? point :
         fields(point, m.type === 'drag' ? 'x y hold' : 'x y at fixed'));
@@ -114,6 +126,7 @@ function snapshot(video, format) {
   }
   for (const click of result.cursor?.clicks ?? []) if (click.sound) used.set(click.sound, 'audio');
   if (result.audio) used.set(result.audio, 'audio');
+  if (result.music) used.set(result.music.asset, 'audio');
   for (const [id, type] of used) {
     const asset = video.assets?.find(item => item.id === id);
     if (!asset || asset.type !== type) throw Error('缺少对应类型的素材 ' + id);
@@ -126,7 +139,7 @@ function snapshot(video, format) {
 // 简单静态顶层图片只需检查画幅。其它情况用相同的播放器验证，测试页不带素材原件。
 function needsLayerCheck(video) {
   return video.scenes.some(scene => scene.elements.some((el, i) => el.type === 'image' && (
-    i < scene.elements.length - 1 || video.cursor || scene.camera || el.keyframes || el.opacity !== undefined ||
+    i < scene.elements.length - 1 || scene.groups || video.scenes.some(s=>s.transition) || video.cursor || scene.camera || el.keyframes || el.opacity !== undefined ||
     video.cues.some(c => c.start < scene.end && c.end > scene.start)
   )));
 }
@@ -141,7 +154,7 @@ function assetBytes(root, asset) {
 }
 
 // 仅打包用到的图像像素和混合音轨。不直接内嵌带有附加数据的原文件。
-function prepareAssets(root, dir, video, format) {
+function prepareAssets(root, dir, video, format, composite) {
   const pictures = Object.create(null);
   const clips = [];
   const usesBySource = new Map();
@@ -160,7 +173,7 @@ function prepareAssets(root, dir, video, format) {
       const key = asset.sha256;
       if (!usesBySource.has(key)) usesBySource.set(key, []);
       writeFileSync(file, bytes);
-      clips.push(...videoClips(dir, file, video, asset, format, clips.length, usesBySource.get(key)));
+      clips.push(...videoClips(dir, file, video, asset, format, clips.length, usesBySource.get(key), composite));
     } else if (format !== 'png') {
       if (!/\.(?:mp3|wav|m4a|ogg|aac|flac)$/i.test(path)) throw Error('当前配音格式不受支持');
       const source = join(dir, 'input-' + sources.size + '.audio');
@@ -176,6 +189,29 @@ function prepareAssets(root, dir, video, format) {
   return { pictures, clips, audio, audioFile };
 }
 
+// A standalone viewer must never contain an extractable copy of a
+// recording hidden by a transition or a dragged object. Bake only these
+// scene frames. The cursor and switchable subtitles are drawn just once.
+async function composeClips(dir, runtime, video, pictures, clips, frames, title, onProgress) {
+  if (!frames.size) return;
+  const composites = Object.create(null);
+  const source = videoPage(runtime, {video,pictures,clips,sceneOnly:true}, title);
+  const ordered = [...frames].sort((a,b)=>a-b);
+  await withCanvas(dir, source, async capture => {
+    for (const [index,n] of ordered.entries()) {
+      const image = await capture(n);
+      if (image.readUInt32BE(16) !== video.width || image.readUInt32BE(20) !== video.height)
+        throw Error('未生成预期的录屏合成帧');
+      composites[n]=pngData(image,'合成画面 '+n);
+      if (index%10===0) onProgress?.(22+Math.floor(68*index/ordered.length),'正在固化录屏转场');
+    }
+  });
+  for (const clip of clips) {
+    for (let n=0;n<clip.frames.length;n++) if (frames.has(clip.first+n)) clip.frames[n]=null;
+  }
+  return composites;
+}
+
 function timestamp(seconds) {
   const ms = Math.round(seconds * 1000);
   const pair = n => String(Math.floor(n)).padStart(2, '0');
@@ -184,7 +220,7 @@ function timestamp(seconds) {
 }
 
 export async function exportVideo(root, video, { format, preview = false, version, name, time = 0, onProgress }) {
-  if (!['html', 'mp4', 'png', 'srt', 'json'].includes(format)) throw Error('不支持的导出格式');
+  if (!['html', 'mp4', 'png', 'srt', 'json', 'wav'].includes(format)) throw Error('不支持的导出格式');
   if (!Number.isSafeInteger(version) || version < 1 || !Number.isFinite(time)) throw Error('版本号或时间无效');
   root = realpathSync(root);
   const report = check(video, root);
@@ -203,6 +239,11 @@ export async function exportVideo(root, video, { format, preview = false, versio
     if (format === 'json') {
       for (const asset of copy.assets) assetBytes(root, asset);
       writeFileSync(output, JSON.stringify(copy, null, 2) + '\n');
+    } else if (format === 'wav') {
+      copy.assets = copy.assets.filter(a => a.type === 'audio');
+      if (!copy.assets.length) throw Error('工程没有配音、音乐或点击音效');
+      const { audioFile } = prepareAssets(root, dir, copy, format);
+      renameSync(audioFile, output);
     } else if (format === 'srt') {
       const lines = copy.cues.map((cue, index) => [
         index + 1, timestamp(cue.start) + ' --> ' + timestamp(cue.end), cue.text, '',
@@ -213,12 +254,14 @@ export async function exportVideo(root, video, { format, preview = false, versio
       if (old && (copy.assets.some(asset => asset.type === 'video') || copy.scenes.some(scene => scene.camera)))
         throw Error('当前运行库不能绘制视频素材或运镜，请先迁移到兼容的运行库');
       const runtime = names.map(file => trustedScript(root, file, video).toString('utf8'));
-      const { pictures, clips, audio, audioFile } = prepareAssets(root, dir, copy, format);
+      const composite = new Set();
+      const { pictures, clips, audio, audioFile } = prepareAssets(root, dir, copy, format, composite);
       onProgress?.(20, '已处理素材');
       if (format === 'html' && needsLayerCheck(copy))
         await checkPictureLayers(dir, videoPage(runtime, { video: copy, pictures: {} }, title));
       const packed = format === 'html' ? clips : clips.map(({ id, asset, first }) => ({ id, asset, first, frames: [] }));
-      const html = videoPage(runtime, { video: copy, pictures, clips: packed, audio }, title);
+      const composites=await composeClips(dir,runtime,copy,pictures,clips,composite,title,onProgress);
+      const html = videoPage(runtime, { video: copy, pictures, clips: packed, audio, composites }, title);
       if (format === 'html') writeFileSync(output, html);
       else await renderMedia(dir, output, html, copy, format, time, audioFile, onProgress, clips);
     }

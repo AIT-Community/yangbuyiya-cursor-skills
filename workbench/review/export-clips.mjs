@@ -28,13 +28,30 @@ export function pngData(png, label) {
 
 // 不能用可移除的上层图形代替隐私遮挡。遮挡超出已处理范围或几何变换
 // 使可见区域无法核实时，保留工程，提示用户调整遮罩或选择合成输出。
-function checkVisibility(video, el, first, count) {
+function checkVisibility(video, scene, el, first, count, composite) {
+  // Group membership has already been checked for cycles and duplicates.
+  const targets = new Set([el.id]);
+  let size;
+  do {
+    size = targets.size;
+    for (const group of scene.groups || []) if (group.members.some(id=>targets.has(id))) targets.add(group.id);
+  } while (size !== targets.size);
+  const carries = video.cursor?.motions?.filter(m => m.grip && targets.has(m.target)) || [];
   const masks = masksOf(el);
   const fail = n => {
     throw Error('视频素材 ' + el.asset + '（' + el.id + '）在第 ' + n +
       ' 帧可能被裁切或遮挡。请核对可见区间和像素遮挡范围，或确认画面后导出 MP4');
   };
   for (let n = first; n < first + count; n++) {
+    // Standalone HTML exposes individual frames. A transition can conceal
+    // part of a clip. Do not package those frames as removable layers.
+    const time = n / video.fps;
+    if (globalThis.ReviewPlayer.transitionAt(video,time) ||
+        carries.some(m=>m.effect==='enter'||time >= (m.at ?? m.start))) {
+      if (!composite) fail(n);
+      composite.add(n);
+      continue;
+    }
     const state = globalThis.ReviewPlayer.frame(video, n / video.fps, cursorAPI);
     const items = state.scene?.elements ?? [];
     const i = items.findIndex(e => e.id === el.id);
@@ -64,7 +81,7 @@ function maskFilters(el, width, height) {
   });
 }
 
-export function videoClips(dir, file, video, asset, format, index, uses) {
+export function videoClips(dir, file, video, asset, format, index, uses, composite) {
   const info = probe(file);
   const streams = info.streams.filter(s => s.codec_type === 'video');
   const duration = Number(streams[0]?.duration ?? info.format.duration);
@@ -76,8 +93,8 @@ export function videoClips(dir, file, video, asset, format, index, uses) {
       if (el.type !== 'video' || el.asset !== asset.id) continue;
       const start = el.start ?? scene.start, end = el.end ?? scene.end;
       const from = el.inPoint ?? 0, until = from + end - start;
-      const first = Math.ceil(start * video.fps);
-      const count = Math.ceil(end * video.fps) - first;
+      const first = Math.ceil(start * video.fps - 1e-8);
+      const count = Math.ceil(end * video.fps - 1e-8) - first;
       if (count <= 0 || until > duration + 1e-6)
         throw Error('录屏 ' + asset.id + '（' + el.id + '）裁剪范围超出可用时长');
       // 同一源帧的敏感区域不得从另一份未遮挡副本中恢复。
@@ -85,7 +102,7 @@ export function videoClips(dir, file, video, asset, format, index, uses) {
       if (uses.some(use => use.from < until && use.until > from && use.mask !== mask))
         throw Error('录屏 ' + asset.id + ' 的多处引用使用相同素材时间但遮挡不一致，请统一遮挡后导出');
       uses.push({ from, until, mask });
-      if (format === 'html') checkVisibility(video, el, first, count);
+      if (format === 'html') checkVisibility(video, scene, el, first, count, composite);
       const width = Math.ceil(el.w), height = Math.ceil(el.h);
       const prefix = 'clip-' + (index + clips.length) + '-';
       const filters = [
@@ -113,7 +130,17 @@ export function videoClips(dir, file, video, asset, format, index, uses) {
         // 只有独立 HTML 常驻所有帧。合成任务逐帧读取，避免大素材占满 JS 字符串。
         frames.push(format === 'html' ? pngData(png, asset.id) : prefix + n + '.png');
       }
-      clips.push({ id: el.id, asset: asset.id, first, frames });
+      const before = video.scenes[video.scenes.indexOf(scene)-1]?.transition;
+      const after = scene.transition;
+      const head = before && start === scene.start ? Math.ceil((start-before.duration/2)*video.fps-1e-8) : first;
+      const tail = after && end === scene.end ? Math.ceil((end+after.duration/2)*video.fps-1e-8) : first+count;
+      if (format === 'html' && composite) {
+        // The incoming shot uses its first frame before the cut, while
+        // the outgoing shot holds its last visible frame after the cut.
+        for (let n = head; n < first; n++) composite.add(n);
+        for (let n = first + count; n < tail; n++) composite.add(n);
+      }
+      clips.push({ id: el.id, asset: asset.id, first, frames, head, tail });
       delete el.mask;
       delete el.inPoint;
     }

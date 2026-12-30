@@ -45,11 +45,28 @@ async function speech(dir, text, voice, rate) {
         },
       })
     } else {
-      await run(
-        process.env.PYTHON_PATH || 'python',
-        ['-I', '-c', onlineSpeech, input, voice, rate, file],
-        opts,
-      )
+      // Retry only the current line. A transient socket failure late in a
+      // take should never discard every successful line and start again.
+      for (let attempt = 0; ; attempt++) {
+        try {
+          await run(
+            process.env.PYTHON_PATH || 'python',
+            ['-I', '-c', onlineSpeech, input, voice, rate, file],
+            opts,
+          )
+          break
+        } catch (error) {
+          if (
+            attempt >= 2 ||
+            error.code === 'ENOENT' ||
+            !/Timeout|ECONNRESET|ConnectionReset|ConnectionError|ServerDisconnected|ClientConnector|ClientOSError|NoAudioReceived| 50[234],/.test(
+              error.stderr || error.message,
+            )
+          )
+            throw error
+          await new Promise((resolve) => setTimeout(resolve, 800 * (attempt + 1)))
+        }
+      }
     }
   } catch (e) {
     if (local) throw Error('无法使用本机语音，请检查 Windows 语音包或切换在线声线')
@@ -150,14 +167,9 @@ export async function prepareVoice(root, video, { voice, rate, only, lines }, sy
       const file = join(dir, 'previous.audio')
       writeFileSync(file, source)
       const raw = await decode(file)
-      const clip = v.audioClip || { inPoint: 0, start: 0, end: v.duration }
+      const { start = 0, end = v.duration, inPoint = 0 } = v.audioClip ?? {}
       ensure(v.audioClip || raw.length <= base.length + 2, '原配音超出画面，请先裁剪')
-      raw.copy(
-        base,
-        2 * samples(clip.start),
-        2 * samples(clip.inPoint),
-        2 * samples(clip.inPoint + clip.end - clip.start),
-      )
+      raw.copy(base, 2 * samples(start), 2 * samples(inPoint), 2 * samples(inPoint + end - start))
     }
     const changes = []
     for (const [i, c] of cues.entries()) {

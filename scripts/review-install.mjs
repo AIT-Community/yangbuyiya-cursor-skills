@@ -70,7 +70,7 @@ const staticFiles = [
   ...members('assets/cursor/svg/', 'cursor-arrow-yangbuyiya-blue.svg cursor-arrow.svg cursor-grab.svg'),
   ...members('workbench/', 'build.mjs index.html motion.js project.json runtime.bundle.js scene.js server.mjs sketch.js template.html trajectory.js'),
   ...members('workbench/review/', 'export-audio.mjs export-clips.mjs export-job.mjs export-media.mjs export-player.mjs export.mjs jobs.mjs legacy.mjs project.mjs relink.mjs service.mjs store-diff.mjs store-io.mjs store.mjs upgrade.mjs voice.mjs dist/index.html'),
-  ...members('workbench/review/runtime/', 'check.mjs demo.json legacy.mjs player-v1.js player.js'),
+  ...members('workbench/review/runtime/', 'check.mjs studio-check.mjs mix.mjs demo.json studio.json assets/studio-voice.mp3 assets/studio-music.mp3 assets/studio-click.wav legacy.mjs player-v1.js player-v2.js hands.js player.js'),
 ];
 const defaults = {
   'workbench/project.json': 'aad6892de32abad64c855a6e06dbec0be17a9a34364d600ff13c124f1cc8275f',
@@ -171,7 +171,7 @@ function smoke(root) {
   }
 }
 
-export function pack(out, version = '2.0.0') {
+export function pack(out, version = '3.0.0') {
   check(versionPattern.test(version), '版本号应为三段数字');
   const dest = resolve(out);
   check(!existsSync(dest), '发布目录已存在，请使用新目录');
@@ -179,7 +179,7 @@ export function pack(out, version = '2.0.0') {
   const stage = mkdtempSync(join(dirname(dest), '.pack-'));
   try {
     const files = copy(home, stage, content(home));
-    const manifest = { format, version, schema: 1, engine: 2, node: '>=20',
+    const manifest = { format, version, schema: 1, engine: 3, node: '>=20',
       optional: ['Chrome/Edge', 'FFmpeg', 'FFprobe', 'Python', 'edge-tts'], files };
     writeFileSync(join(stage, release), JSON.stringify(manifest, null, 2) + '\n', { flag: 'wx' });
     smoke(stage);
@@ -302,7 +302,7 @@ export function manage(command, destination, source = home) {
 }
 
 const usage = [
-  'node scripts/review-install.mjs pack <发布目录> [--version 2.0.0]',
+  'node scripts/review-install.mjs pack <发布目录> [--version 3.0.0]',
   'node scripts/review-install.mjs doctor [安装目录]',
   'node scripts/review-install.mjs install|upgrade <安装目录> [--from 发布目录]',
   'node scripts/review-install.mjs rollback|uninstall <安装目录>',

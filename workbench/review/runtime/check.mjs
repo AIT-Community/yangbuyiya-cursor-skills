@@ -4,6 +4,8 @@ import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import * as cursorAPI from '../../../assets/cursor/index.js';
 import { checkLegacy } from './legacy.mjs';
+import { studioMap,checkStudio } from './studio-check.mjs';
+import './hands.js';
 import './player.js';
 
 const player = globalThis.ReviewPlayer;
@@ -180,6 +182,20 @@ export function check(video, root, { requireDigest = false } = {}) {
     if (needsProcessing(asset)) warnings.push('素材 ' + asset.id + ' 需先安全处理再导出');
   }
   if (video.audio != null && assets.get(video.audio)?.type !== 'audio') errors.push('找不到音频 ' + video.audio);
+  const volume = value => value === undefined || (nonnegative(value) && value <= 1);
+  if (!volume(video.audioVolume) || !volume(video.effectsVolume))
+    errors.push('配音及点击音量需在 0 到 1 之间');
+  if (video.music !== undefined) {
+    const m = video.music;
+    const keys = ['asset','start','end','volume','inPoint','fadeIn','fadeOut','duck'];
+    if (!record(m) || !Object.keys(m).every(k => keys.includes(k)) ||
+        assets.get(m.asset)?.type !== 'audio' || !range(m) || !sourceRange(m, assets.get(m.asset), m))
+      errors.push('背景音乐片段缺少音源、字段无效或裁剪超出素材时长');
+    else if (!volume(m.volume) || !flag(m.duck) ||
+        [m.fadeIn,m.fadeOut].some(n => n !== undefined && !nonnegative(n)) ||
+        (m.fadeIn ?? 0) + (m.fadeOut ?? 0) > m.end - m.start + 1e-8)
+      errors.push('背景音乐音量、淡入淡出或自动避让无效');
+  }
   if (video.audioClip !== undefined) {
     const clip = video.audioClip;
     if (!video.audio || !record(clip) || !range(clip) || !sourceRange(clip, assets.get(video.audio), clip))
@@ -239,6 +255,7 @@ export function check(video, root, { requireDigest = false } = {}) {
       if (!flag(el.locked)) errors.push(label + ' 锁定状态无效');
     }
   }
+  const groups=studioMap(scenes,id,errors);
   if (video.required === undefined) warnings.push('未声明 required，需人工核对约定的可编辑对象');
   else if (!Array.isArray(video.required)) errors.push('required 需要元素 ID 数组');
   else for (const key of video.required) {
@@ -261,7 +278,10 @@ export function check(video, root, { requireDigest = false } = {}) {
       warnings.push('旧版场景按原画面绘制，可按区域或时间标注，不能直接编辑内部图层');
     } catch (error) { errors.push('旧版场景无效：' + error.message); }
   }
-  if (cursor == null) return result();
+  if (cursor == null) {
+    checkStudio(video,scenes,elements,groups,errors,player,cursorAPI);
+    return result();
+  }
   if (!record(cursor)) {
     errors.push('鼠标配置无效');
     return result();
@@ -304,7 +324,7 @@ export function check(video, root, { requireDigest = false } = {}) {
         errors.push(label + ' 抓取起点与开始时间不一致');
       if (m.pin !== undefined && !pair(m.pin)) errors.push(label + ' 抓取偏移需要一对坐标');
       if (m.target !== undefined) {
-        const target = elements.get(m.target);
+        const target = elements.get(m.target) ?? (groups.has(m.target) && {span:groups.get(m.target).scene});
         if (!target || m.target === m.to || target.span.start > span.start || target.span.end < span.end - 1e-8)
           errors.push(label + ' 拖拽目标不存在、不可见或循环绑定');
       }
@@ -326,6 +346,7 @@ export function check(video, root, { requireDigest = false } = {}) {
       errors.push('点击 ' + c.id + ' 音效偏移无效或超出全片');
     last = t;
   }
+  checkStudio(video,scenes,elements,groups,errors,player,cursorAPI);
   if (errors.length) return result();
   try {
     if (!clicks.length) player.motion(video, cursorAPI);

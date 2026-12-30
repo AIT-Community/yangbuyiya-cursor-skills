@@ -29,8 +29,8 @@ export function upgradeProject(dir, { apply = false, projectId, revision } = {})
     revision: state.revision,
     version: state.version,
     from: info.version,
-    to: 2,
-    change: state.video.legacy ? '按真实松手时刻切回箭头' : '在副本中启用画布、轨迹和时间轴编辑',
+    to: 3,
+    change: state.video.legacy ? '按真实松手时刻切回箭头' : '在副本中启用鼠标手势、组拖拽、运镜和场景转场',
   }
   if (!apply) return plan
   ensure(
@@ -65,15 +65,19 @@ export function upgradeProject(dir, { apply = false, projectId, revision } = {})
       }
     })
     const runtime = join(temp, 'runtime')
-    if (info.old && !existsSync(join(runtime, 'player-v1.js')))
-      renameSync(join(runtime, 'player.js'), join(runtime, 'player-v1.js'))
+    if (info.current < 3) {
+      const archive = join(runtime, 'player-v' + info.current + '.js')
+      ensure(!existsSync(archive), '副本内已有同名历史播放器，请先核对')
+      renameSync(join(runtime, 'player.js'), archive)
+    }
+    if (!state.video.legacy) writeFileSync(join(runtime, 'hands.js'), readFileSync(scripts['hands.js']))
     writeFileSync(join(runtime, 'player.js'), readFileSync(scripts['player.js']))
     writeFileSync(
       join(runtime, 'manifest.json'),
       JSON.stringify({
-        version: 2,
+        version: 3,
         api: 1,
-        dual: info.dual,
+        fallback: info.fallback,
         mode: state.video.legacy ? 'draw' : 'full',
         scripts: scriptNames(state.video),
       }),

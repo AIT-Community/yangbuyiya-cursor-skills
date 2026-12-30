@@ -13,7 +13,50 @@ function hasLock(v) {
   return isObject(v) && (v.locked === true || Object.values(v).some(hasLock));
 }
 
+// Locking a group also protects its descendants against indirect edits.
+// Unlock first, then move, reparent or bind on a separate gesture.
+function protectGroups(before, after) {
+  const changes=new Set()
+  for (const scene of before.scenes) {
+    const next=after.scenes.find(s=>s.id===scene.id)
+    if(!next)continue
+    const parents = s => new Map((s.groups||[]).flatMap(g=>g.members.map(k=>[k,g.id])))
+    const oldParent=parents(scene), newParent=parents(next)
+    const group=(s,k)=>s.groups?.find(g=>g.id===k)
+    const item=(s,k)=>group(s,k) ?? s.elements.find(e=>e.id===k)
+    const protectedIds=new Set()
+    for(const obj of [...scene.elements,...(scene.groups||[])]) {
+      let parent=oldParent.get(obj.id)
+      let shielded=false
+      const ancestors = new Set()
+      while(parent){
+        ensure(!ancestors.has(parent),'组合层级包含循环')
+        ancestors.add(parent)
+        if(group(scene,parent)?.locked) shielded=true
+        parent=oldParent.get(parent)
+      }
+      if(!obj.locked && !shielded)continue
+      if(shielded)ensure(same(obj,item(next,obj.id)), '请先解锁上级组合：'+obj.id)
+      let key=obj.id
+      while(key){
+        protectedIds.add(key)
+        ensure(oldParent.get(key)===newParent.get(key),'请先解锁组合或成员再更改层级：'+obj.id)
+        key=oldParent.get(key)
+      }
+    }
+    for(const id of protectedIds) changes.add(id)
+  }
+  if(changes.size){
+    const related=v=>v.cursor?.motions?.filter(m=>m.type==='drag'&&changes.has(m.target))??[]
+    ensure(same(related(before),related(after)), '请先解锁拖拽目标或组合成员')
+  }
+}
 export function differences(before, after, manual = false) {
+  protectGroups(before,after);
+  return treeDiff(before,after,manual);
+}
+
+function treeDiff(before, after, manual) {
   const types = new Map(before.scenes.flatMap(s => s.elements.map(e => [e.id, e.type])));
   for (const el of after.scenes.flatMap(s => s.elements)) {
     ensure(!types.has(el.id) || types.get(el.id) === el.type,
@@ -49,7 +92,8 @@ export function differences(before, after, manual = false) {
       const voice = b ?? (manual ? a : undefined);
       const generated = keys[0] === 'assets' && keys.length === 2 && (!a || !b) &&
         voice?.type === 'audio' && /^[a-f0-9]{64}$/.test(voice.sha256) &&
-        voice.id === 'voice-' + voice.sha256 && voice.path === 'audio/' + voice.sha256 + '.wav';
+        (voice.id === 'voice-' + voice.sha256 || (manual && voice.id === 'music-' + voice.sha256)) &&
+        voice.path === 'audio/' + voice.sha256 + '.wav';
       const replacement = manual && keys[0]==='assets' && keys.length===2 &&
         (!b || (!a && b.id==='replacement-'+b.sha256 && /^[a-f0-9]{64}$/.test(b.sha256) &&
           ['assets','audio'].some(dir=>b.path.startsWith(dir+'/'+b.sha256+'.'))));
@@ -63,17 +107,23 @@ export function differences(before, after, manual = false) {
 }
 
 export const diffPaths = (before, after) => differences(before, after).map(c => c.path);
-export const manualPaths = (before, after) => differences(before, after, true).map(c => c.path);
+export const manualPaths = (before, after) => treeDiff(before, after, true).map(c => c.path);
 
 // Validate the gesture against the visible draft. An unlock is a separate
 // gesture, so a client cannot combine it with a silent edit of a locked layer.
 export function checkGesture(previous, next, replacement=false) {
+  // A separately recorded unlock authorizes the next gesture. Comparing
+  // the entire draft against a locked official copy would forbid saving it.
   const list = differences(previous, next, true);
   for (const {keys, path, before, after} of list) {
     const [root, , group] = keys;
-    if(root==='assets'&&!replacement) ensure((after??before)?.id?.startsWith('voice-'),'替换素材需单独确认');
-    ensure(['cursor','cues','audio','narration','audioClip','assets'].includes(root) ||
-      (root === 'scenes' && group === 'elements' && keys.length >= 5),
+    if(root==='assets'&&!replacement) {
+      const asset = after ?? before;
+      ensure(asset?.id?.startsWith('voice-') || (asset?.id?.startsWith('music-') &&
+        (after ? next : previous).music?.asset === asset.id), '替换素材需单独确认');
+    }
+    ensure(['cursor','cues','audio','narration','audioClip','assets','music','audioVolume','effectsVolume'].includes(root) ||
+      (root === 'scenes' && ((group === 'elements' && keys.length >= 5) || ['groups','camera','transition'].includes(group))),
       '手调不能替换工程结构：' + path);
     let obj = previous;
     for (let i = 0; i < keys.length; i++) {
@@ -146,6 +196,9 @@ export function merge(video, draft, manual, changes, resolve) {
       }
     }
   }
+  // Locks can have changed since the candidate was generated.
+  protectGroups(video,next);
+  if(draft && remaining)protectGroups(draft,remaining);
   return {
     video: next, draft: same(next, remaining) ? null : remaining,
     manual: [...protectedPaths], conflicts,

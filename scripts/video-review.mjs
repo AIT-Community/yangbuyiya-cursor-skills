@@ -4,6 +4,7 @@ import { prepareVoice } from '../workbench/review/voice.mjs'
 import { relink } from '../workbench/review/relink.mjs'
 import { migrateLegacy } from '../workbench/review/legacy.mjs'
 import { upgradeProject } from '../workbench/review/upgrade.mjs'
+import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { resolve, join } from 'node:path'
 import { existsSync, readdirSync, realpathSync } from 'node:fs'
@@ -17,7 +18,7 @@ const usage = [
   'upgrade 工程目录 [--apply]                      预检或创建升级副本',
   'relink 工程目录 [素材目录] [--apply]            按内容核对或找回原件',
   'voice 工程目录 配音参数.json [--base 版本]       生成试听，输出候选内容及字幕差异',
-  'new 视频名 [--root 工程父目录] [--source 场景.json]    从分镜文件或折光示例新建',
+  'new 视频名 [--root 工程父目录] [--source 场景.json | --studio]    从分镜、动效样片或旧版折光示例新建',
   'open 工程目录 [更多目录...] [--port 4732]           启动或复用本地服务',
   'check 工程目录                                    核对交付能力和素材',
   'pending [工程目录] [--project ID --batch ID]        查阅唯一待办批次',
@@ -25,7 +26,7 @@ const usage = [
   'diff 工程目录 意见ID 候选.json                     核对实际改动路径',
   'result 工程目录 意见ID 结果.json                   提交候选和声明的路径',
   'fail 工程目录 意见ID 结果.json                     记录本次失败及原因',
-  'export 工程目录 mp4|html|png|json|srt              导出当前确认版本',
+  'export 工程目录 mp4|html|png|json|srt|wav          导出当前确认版本',
 ].join('\n')
 function print(value) {
   console.log(typeof value === 'string' ? value : JSON.stringify(value, null, 2))
@@ -41,6 +42,7 @@ async function run() {
     options: {
       root: str,
       source: str,
+      studio: { type: 'boolean' },
       draft: str,
       audio: str,
       base: str,
@@ -54,7 +56,13 @@ async function run() {
     },
   })
   if (!cmd || opts.help) return print(usage)
-  if (cmd === 'new') return print(initProject(resolve(opts.root || 'videos'), dir, opts.source))
+  if (cmd === 'new') {
+    if (opts.studio && opts.source) throw Error('--studio 与 --source 只能选择一个')
+    const scene = opts.studio
+      ? fileURLToPath(new URL('../workbench/review/runtime/studio.json', import.meta.url))
+      : opts.source
+    return print(initProject(resolve(opts.root || 'videos'), dir, scene))
+  }
   if (cmd === 'pending' && !dir) {
     const parent = resolve(opts.root || 'videos')
     const possible = readdirSync(parent, { withFileTypes: true }).filter(
@@ -93,6 +101,7 @@ async function run() {
         await openProjects(
           [dir, id, file, ...extra].filter(Boolean).map((f) => realpathSync(f)),
           port,
+          !opts.port,
         )
       ).join('\n'),
     )

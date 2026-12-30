@@ -1,7 +1,7 @@
 // 这段函数随交付物内嵌。所有视频内容从 JSON 数据节点读取，不插入脚本源码。
 async function player() {
   const get = id => document.getElementById(id);
-  const { video, pictures, audio, clips = [] } = JSON.parse(get('content').textContent);
+  const { video, pictures, audio, clips = [], composites = {}, sceneOnly = false } = JSON.parse(get('content').textContent);
   const canvas = get('stage');
   const ctx = canvas.getContext('2d');
   canvas.width = video.width;
@@ -24,15 +24,25 @@ async function player() {
   }
   async function loadFrame(frame) {
     await Promise.all(clips.map(async clip => {
-      const index = frame - clip.first;
+      if(frame < clip.head || frame>=clip.tail || !clip.frames.length)return;
+      const index = Math.max(0,Math.min(clip.frames.length-1,frame - clip.first));
       for (const n of clip.cache.keys()) if (n < index - 1 || n > index + 3) clip.cache.delete(n);
       if (index < 0 || index >= clip.frames.length) return;
       for (let n = index; n <= index + 3 && n < clip.frames.length; n++) {
-        if (!clip.cache.has(n)) clip.cache.set(n, decode(clip.frames[n]));
+        if (clip.frames[n] && !clip.cache.has(n)) clip.cache.set(n, decode(clip.frames[n]));
       }
+      if (!clip.cache.has(index)) throw Error('合成帧缺失');
       const image = await clip.cache.get(index);
       if (frame === requested) ready.set(clip.id, image);
     }));
+  }
+  const baked = new Map();
+  async function loadComposite(frame) {
+    for (const n of baked.keys()) if (n < frame - 1 || n > frame + 3) baked.delete(n);
+    for (let n = frame; n <= frame + 3; n++) {
+      if (composites[n] && !baked.has(n)) baked.set(n, decode(composites[n]));
+    }
+    return baked.get(frame);
   }
   const voice = audio ? get('voice') : null;
   if (voice) {
@@ -45,6 +55,7 @@ async function player() {
   const { duration, fps } = video;
   const last = Math.ceil(duration * fps) - 1;
   const play = get('play'), seek = get('seek'), clock = get('clock');
+  const playLabel = () => voice ? (voice.volume ? '有声播放' : '播放 · 静音') : '播放';
   const stamp = t => [Math.floor(t / 60), Math.floor(t % 60)].map(n => String(n).padStart(2, '0')).join(':');
   let time = 0, raf = 0, previous = 0, speed = 1, painted = -1, requested = -1;
   let captions = true;
@@ -53,9 +64,10 @@ async function player() {
     const frame = Math.min(last, Math.floor(time * fps + 1e-8));
     requested = frame;
     if (painted !== frame) {
-      if (clips.length) await loadFrame(frame);
+      const composite = composites[frame] ? await loadComposite(frame) : undefined;
+      if (!composite && clips.length) await loadFrame(frame);
       if (requested !== frame) return;
-      window.ReviewPlayer.draw(ctx, video, frame / fps, images, captions);
+      window.ReviewPlayer.draw(ctx, video, frame / fps, images, captions, composite, sceneOnly);
       painted = frame;
     }
     seek.value = time;
@@ -66,7 +78,7 @@ async function player() {
   function pause() {
     cancelAnimationFrame(raf);
     raf = 0;
-    play.textContent = '播放';
+    play.textContent = playLabel();
     voice?.pause();
   }
   function failed() {
@@ -107,7 +119,10 @@ async function player() {
   seek.oninput = () => jump(Number(seek.value)).catch(failed);
   const volume = get('volume');
   volume.disabled = !voice;
-  volume.oninput = () => { if (voice) voice.volume = Number(volume.value); };
+  volume.oninput = () => {
+    if (voice) voice.volume = Number(volume.value);
+    if (!raf) play.textContent = playLabel();
+  };
   const cc = get('captions');
   cc.disabled = !video.cues?.length;
   cc.onclick = () => {
@@ -135,6 +150,7 @@ async function player() {
   get('prev').onclick = () => window.setFrame(requested - 1).catch(failed);
   get('next').onclick = () => window.setFrame(requested + 1).catch(failed);
   await show(0);
+  play.textContent = playLabel();
   play.disabled = false;
   window.__READY = true;
 }

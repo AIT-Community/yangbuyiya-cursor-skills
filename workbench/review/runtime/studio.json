@@ -1,0 +1,298 @@
+{
+  "width": 1280,
+  "height": 720,
+  "fps": 30,
+  "duration": 32,
+  "required": [
+    "pass-heading", "pass-destination", "pick-ticket", "pass-card", "pass-date", "pass-departure", "pass-arrival",
+    "view-title", "view-empty", "seal-title", "stamp-letter", "throw-title", "drop-title", "send-title", "post", "fin-title"
+  ],
+  "scenes": [
+    {
+      "id": "pass",
+      "name": "领取车票",
+      "start": 0,
+      "end": 5,
+      "background": "#f6f2e8",
+      "elements": [
+        {"id":"pass-pin","name":"标志","type":"card","x":75,"y":66,"w":21,"h":21,"fill":"#ef553b","radius":11},
+        {"id":"pass-line","name":"标志下划线","type":"card","x":70,"y":91,"w":32,"h":4,"fill":"#07374b","radius":2},
+        {"id":"pass-brand","type":"text","name":"周末出走","text":"周末出走","x":114,"y":57,"w":144,"h":47,"size":29,"color":"#07374b","weight":770,"align":"left"},
+        {"id":"pass-no","type":"text","name":"手札页码","text":"VOL.   01    /    07","x":981,"y":61,"w":223,"h":40,"size":20,"color":"#07374b","weight":600,"align":"right"},
+        {"id":"pass-caption","type":"text","name":"WEEKEND    /    SEASIDE","text":"WEEKEND    /    SEASIDE","x":75,"y":160,"w":550,"h":42,"size":24,"color":"#ef553b","weight":700,"align":"left"},
+        {"id":"pass-heading","type":"title","name":"下一站，","text":"下一站，","x":66,"y":209,"w":550,"h":112,"size":101,"color":"#072f40","weight":850,"align":"left"},
+        {"id":"pass-destination","type":"title","name":"去海边","text":"去海边","x":68,"y":325,"w":550,"h":130,"size":120,"color":"#072f40","weight":850,"align":"left"},
+        {"id":"pick-ticket","type":"button","name":"领取车票","text":"领取车票","x":76,"y":509,"w":231,"h":68,"fill":"#07374b","color":"#ffffff","radius":34,"size":26,"arrow":true,"anchor":[0.78,0.63]},
+        {"id":"paper-back","name":"票夹底板","type":"card","x":710,"y":228,"w":395,"h":332,"fill":"#e8dfce","radius":25},
+        {"id":"pass-card","name":"车票纸面","type":"card","x":651,"y":140,"w":474,"h":411,"fill":"#ffffff","radius":23},
+        {"id":"pass-art","type":"custom","component":"coast","name":"海边灯塔","x":669,"y":158,"w":438,"h":273.75,"fill":"#006479"},
+        {"id":"pass-date","type":"text","name":"SAT    /    08:15","text":"SAT    /    08:15","x":682,"y":447,"w":375,"h":44,"size":23,"color":"#006479","weight":650,"align":"left"},
+        {"id":"pass-departure","type":"text","name":"南站","text":"南站","x":678,"y":482,"w":116,"h":52,"size":36,"color":"#07374b","weight":730,"align":"left"},
+        {"id":"pass-route","type":"text","name":"路线","text":"──────▶","x":797,"y":482,"w":142,"h":50,"size":18,"color":"#ef553b","weight":800,"align":"center"},
+        {"id":"pass-arrival","type":"text","name":"灯塔湾","text":"灯塔湾","x":951,"y":482,"w":141,"h":52,"size":36,"color":"#07374b","weight":730,"align":"right"}
+      ],
+      "transition": {"type":"slide","direction":"left","duration":1,"guide":true},
+      "groups": [
+        {"id":"pass-route-group","name":"出发与抵达","members":["pass-departure","pass-route","pass-arrival"]},
+        {"id":"pass-group","name":"海边车票","members":["pass-card","pass-art","pass-date","pass-route-group"]}
+      ],
+      "camera": {
+        "x": 0,
+        "y": 0,
+        "zoom": 1,
+        "keyframes": {
+          "x": [{"time":3.6,"value":0},{"time":4.18,"value":-15.48},{"time":4.8,"value":0}],
+          "y": [{"time":3.6,"value":0},{"time":4.18,"value":-8.64},{"time":4.8,"value":0}],
+          "zoom": [{"time":3.6,"value":1},{"time":4.18,"value":1.024},{"time":4.8,"value":1}]
+        }
+      }
+    },
+    {
+      "id": "view",
+      "name": "拉入风景",
+      "start": 5,
+      "end": 9.5,
+      "background": "#07374b",
+      "elements": [
+        {"id":"view-pin","name":"标志","type":"card","x":75,"y":66,"w":21,"h":21,"fill":"#ffc779","radius":11},
+        {"id":"view-line","name":"标志下划线","type":"card","x":70,"y":91,"w":32,"h":4,"fill":"#fff7e6","radius":2},
+        {"id":"view-brand","type":"text","name":"周末出走","text":"周末出走","x":114,"y":57,"w":144,"h":47,"size":29,"color":"#fff7e6","weight":770,"align":"left"},
+        {"id":"view-no","type":"text","name":"手札页码","text":"VOL.   02    /    07","x":981,"y":61,"w":223,"h":40,"size":20,"color":"#fff7e6","weight":600,"align":"right"},
+        {"id":"view-kicker","type":"text","name":"01    /    选一张风景","text":"01    /    选一张风景","x":75,"y":178,"w":460,"h":48,"size":28,"color":"#ffc779","weight":660,"align":"left"},
+        {"id":"view-title","type":"title","name":"装进晚霞","text":"装进晚霞","x":67,"y":245,"w":571,"h":130,"size":102,"color":"#ffffff","weight":800,"align":"left"},
+        {"id":"view-meta","type":"text","name":"灯塔湾   ·   日落时分","text":"灯塔湾   ·   日落时分","x":75,"y":411,"w":480,"h":54,"size":33,"color":"#fff7e6","weight":550,"align":"left"},
+        {"id":"view-slot","name":"明信片边框","type":"card","x":596,"y":148,"w":605,"h":413,"fill":"#fff7e6","radius":19},
+        {"id":"view-empty","type":"title","name":"取景框","text":"＋","x":632,"y":230,"w":535,"h":230,"size":97,"color":"#d7c9af","weight":400,"align":"center"},
+        {"id":"view-art","type":"custom","component":"coast","name":"海边灯塔","x":617,"y":179,"w":564,"h":352.5,"fill":"#006479"}
+      ],
+      "transition": {"type":"reveal","direction":"up","duration":1,"guide":true},
+      "camera": {
+        "x": 0,
+        "y": 0,
+        "zoom": 1,
+        "keyframes": {
+          "x": [{"time":7.9,"value":0},{"time":8.84,"value":-54.87},{"time":9.48,"value":0}],
+          "y": [{"time":7.9,"value":0},{"time":8.84,"value":-23.002},{"time":9.48,"value":0}],
+          "zoom": [{"time":7.9,"value":1},{"time":8.84,"value":1.062},{"time":9.48,"value":1}]
+        }
+      }
+    },
+    {
+      "id": "seal",
+      "name": "盖纪念章",
+      "start": 9.5,
+      "end": 14,
+      "background": "#f6f2e8",
+      "elements": [
+        {"id":"seal-pin","name":"标志","type":"card","x":75,"y":66,"w":21,"h":21,"fill":"#ef553b","radius":11},
+        {"id":"seal-line","name":"标志下划线","type":"card","x":70,"y":91,"w":32,"h":4,"fill":"#07374b","radius":2},
+        {"id":"seal-brand","type":"text","name":"周末出走","text":"周末出走","x":114,"y":57,"w":144,"h":47,"size":29,"color":"#07374b","weight":770,"align":"left"},
+        {"id":"seal-no","type":"text","name":"手札页码","text":"VOL.   03    /    07","x":981,"y":61,"w":223,"h":40,"size":20,"color":"#07374b","weight":600,"align":"right"},
+        {"id":"seal-border","name":"明信片","type":"card","x":74,"y":156,"w":725,"h":418,"fill":"#ffffff","radius":18},
+        {"id":"seal-art","type":"custom","component":"coast","name":"海边灯塔","x":95,"y":176,"w":580,"h":362.5,"fill":"#006479"},
+        {"id":"seal-post","type":"text","name":"邮政标志","text":"POST","x":685,"y":183,"w":105,"h":40,"size":21,"color":"#07374b","weight":680,"align":"center"},
+        {"id":"address-0","name":"地址线 1","type":"card","x":692,"y":425,"w":78,"h":2,"fill":"#c7cec8","radius":0},
+        {"id":"address-1","name":"地址线 2","type":"card","x":692,"y":457,"w":78,"h":2,"fill":"#c7cec8","radius":0},
+        {"id":"address-2","name":"地址线 3","type":"card","x":692,"y":489,"w":78,"h":2,"fill":"#c7cec8","radius":0},
+        {"id":"seat","name":"邮戳位","type":"card","x":629,"y":218,"w":136,"h":136,"fill":"#f6e4cb","radius":68},
+        {"id":"seal-title","type":"title","name":"盖个章","text":"盖个章","x":863,"y":154,"w":362,"h":125,"size":92,"color":"#07374b","weight":850,"align":"left"},
+        {"id":"seal-sub","type":"text","name":"给今天留个印记","text":"给今天留个印记","x":869,"y":282,"w":360,"h":53,"size":32,"color":"#006479","weight":600,"align":"left"},
+        {"id":"stamp-red","name":"印章外圈","type":"card","x":974,"y":380,"w":136,"h":136,"fill":"#ef553b","radius":68},
+        {"id":"stamp-yellow","name":"印章内圈","type":"card","x":981,"y":387,"w":122,"h":122,"fill":"#ffc779","radius":61},
+        {"id":"stamp-ink","name":"印章色面","type":"card","x":985,"y":391,"w":114,"h":114,"fill":"#ef553b","radius":57},
+        {"id":"stamp-letter","type":"title","name":"海","text":"海","x":999,"y":396,"w":85,"h":80,"size":66,"color":"#fff7e6","weight":820,"align":"center"},
+        {"id":"stamp-star","type":"text","name":"日期","text":"20   ★   26","x":987,"y":467,"w":110,"h":22,"size":15,"color":"#fff7e6","weight":800,"align":"center"}
+      ],
+      "transition": {"type":"card","direction":"left","duration":1,"guide":true},
+      "groups": [{"id":"stamp","name":"纪念印章","members":["stamp-red","stamp-yellow","stamp-ink","stamp-letter","stamp-star"]}],
+      "camera": {
+        "x": 0,
+        "y": 0,
+        "zoom": 1,
+        "keyframes": {
+          "x": [{"time":12.67,"value":0},{"time":13.28,"value":-33.696},{"time":13.98,"value":0}],
+          "y": [{"time":12.67,"value":0},{"time":13.28,"value":-16.8},{"time":13.98,"value":0}],
+          "zoom": [{"time":12.67,"value":1},{"time":13.28,"value":1.048},{"time":13.98,"value":1}]
+        }
+      }
+    },
+    {
+      "id": "throw",
+      "name": "甩开琐事",
+      "start": 14,
+      "end": 18.5,
+      "background": "#ffd47d",
+      "elements": [
+        {"id":"throw-pin","name":"标志","type":"card","x":75,"y":66,"w":21,"h":21,"fill":"#ef553b","radius":11},
+        {"id":"throw-line","name":"标志下划线","type":"card","x":70,"y":91,"w":32,"h":4,"fill":"#07374b","radius":2},
+        {"id":"throw-brand","type":"text","name":"周末出走","text":"周末出走","x":114,"y":57,"w":144,"h":47,"size":29,"color":"#07374b","weight":770,"align":"left"},
+        {"id":"throw-no","type":"text","name":"手札页码","text":"VOL.   04    /    07","x":981,"y":61,"w":223,"h":40,"size":20,"color":"#07374b","weight":600,"align":"right"},
+        {"id":"throw-title","type":"title","name":"今天休息","text":"今天休息","x":68,"y":200,"w":584,"h":124,"size":102,"color":"#07374b","weight":850,"align":"left"},
+        {"id":"throw-sub","type":"text","name":"一会儿的事，一会儿再说。","text":"一会儿的事，一会儿再说。","x":76,"y":350,"w":531,"h":72,"size":34,"color":"#07374b","weight":550,"align":"left"},
+        {"id":"throw-art","type":"custom","component":"coast","name":"海边灯塔","x":659,"y":177,"w":521,"h":325.625,"fill":"#006479"},
+        {"id":"todo-paper","name":"便签","type":"card","x":685,"y":157,"w":439,"h":388,"fill":"#fff7e6","radius":10},
+        {"id":"todo-tape","name":"纸胶带","type":"card","x":800,"y":137,"w":202,"h":47,"fill":"#ef553b","radius":3},
+        {"id":"todo-title","type":"text","name":"周末待办","text":"周末待办","x":731,"y":209,"w":344,"h":74,"size":49,"color":"#07374b","weight":800,"align":"left"},
+        {"id":"todo-c0","name":"待办框 0","type":"card","x":737,"y":322,"w":19,"h":19,"fill":"#f8b5a5","radius":3},
+        {"id":"todo-t0","type":"text","name":"再回一封邮件","text":"再回一封邮件","x":779,"y":305,"w":301,"h":48,"size":27,"color":"#07374b","weight":540,"align":"left"},
+        {"id":"todo-c1","name":"待办框 1","type":"card","x":737,"y":377,"w":19,"h":19,"fill":"#f8b5a5","radius":3},
+        {"id":"todo-t1","type":"text","name":"再调一版方案","text":"再调一版方案","x":779,"y":360,"w":301,"h":48,"size":27,"color":"#07374b","weight":540,"align":"left"},
+        {"id":"todo-c2","name":"待办框 2","type":"card","x":737,"y":432,"w":19,"h":19,"fill":"#f8b5a5","radius":3},
+        {"id":"todo-t2","type":"text","name":"再开一场例会","text":"再开一场例会","x":779,"y":415,"w":301,"h":48,"size":27,"color":"#07374b","weight":540,"align":"left"}
+      ],
+      "transition": {"type":"throw","direction":"up","duration":1,"guide":true},
+      "groups": [
+        {"id":"todo","name":"待办清单","members":["todo-paper","todo-tape","todo-title","todo-c0","todo-t0","todo-c1","todo-t1","todo-c2","todo-t2"]}
+      ],
+      "camera": {
+        "x": 0,
+        "y": 0,
+        "zoom": 1,
+        "keyframes": {
+          "x": [{"time":16.55,"value":0},{"time":17.83,"value":-52.78},{"time":18.48,"value":0}],
+          "y": [{"time":16.55,"value":0},{"time":17.83,"value":-20.3},{"time":18.48,"value":0}],
+          "zoom": [{"time":16.55,"value":1},{"time":17.83,"value":1.058},{"time":18.48,"value":1}]
+        }
+      }
+    },
+    {
+      "id": "drop",
+      "name": "收好回忆",
+      "start": 18.5,
+      "end": 23,
+      "background": "#07374b",
+      "elements": [
+        {"id":"drop-pin","name":"标志","type":"card","x":75,"y":66,"w":21,"h":21,"fill":"#ffc779","radius":11},
+        {"id":"drop-line","name":"标志下划线","type":"card","x":70,"y":91,"w":32,"h":4,"fill":"#fff7e6","radius":2},
+        {"id":"drop-brand","type":"text","name":"周末出走","text":"周末出走","x":114,"y":57,"w":144,"h":47,"size":29,"color":"#fff7e6","weight":770,"align":"left"},
+        {"id":"drop-no","type":"text","name":"手札页码","text":"VOL.   05    /    07","x":981,"y":61,"w":223,"h":40,"size":20,"color":"#fff7e6","weight":600,"align":"right"},
+        {"id":"drop-sheet","name":"相纸","type":"card","x":95,"y":180,"w":458,"h":345,"fill":"#fff7e6","radius":15},
+        {"id":"drop-art","type":"custom","component":"coast","name":"海边灯塔","x":112,"y":197,"w":424,"h":265,"fill":"#006479"},
+        {"id":"drop-note","type":"text","name":"相片编号","text":"L I G H T H O U S E     /     0 5","x":118,"y":472,"w":392,"h":40,"size":19,"color":"#07374b","weight":700,"align":"center"},
+        {"id":"drop-title","type":"title","name":"打包日落","text":"打包日落","x":683,"y":137,"w":550,"h":114,"size":98,"color":"#ffffff","weight":810,"align":"left"},
+        {"id":"box-back","name":"信封内侧","type":"card","x":727,"y":305,"w":332,"h":205,"fill":"#d74e37","radius":21},
+        {"id":"pocket","name":"收纳口袋","type":"card","x":717,"y":353,"w":353,"h":182,"fill":"#ffc779","radius":21},
+        {"id":"drop-label","type":"text","name":"周 末 口 袋","text":"周 末 口 袋","x":730,"y":399,"w":328,"h":82,"size":33,"color":"#07374b","weight":780,"align":"center"}
+      ],
+      "transition": {"type":"cover","direction":"right","duration":1,"guide":true},
+      "groups": [{"id":"picture","name":"拍立得相片","members":["drop-sheet","drop-art","drop-note"]}],
+      "camera": {
+        "x": 0,
+        "y": 0,
+        "zoom": 1,
+        "keyframes": {
+          "x": [{"time":21.96,"value":0},{"time":22.44,"value":-27.904},{"time":22.97,"value":0}],
+          "y": [{"time":21.96,"value":0},{"time":22.44,"value":-12.832},{"time":22.97,"value":0}],
+          "zoom": [{"time":21.96,"value":1},{"time":22.44,"value":1.032},{"time":22.97,"value":1}]
+        }
+      }
+    },
+    {
+      "id": "send",
+      "name": "寄出明信片",
+      "start": 23,
+      "end": 27.5,
+      "background": "#f6f2e8",
+      "elements": [
+        {"id":"send-pin","name":"标志","type":"card","x":75,"y":66,"w":21,"h":21,"fill":"#ef553b","radius":11},
+        {"id":"send-line","name":"标志下划线","type":"card","x":70,"y":91,"w":32,"h":4,"fill":"#07374b","radius":2},
+        {"id":"send-brand","type":"text","name":"周末出走","text":"周末出走","x":114,"y":57,"w":144,"h":47,"size":29,"color":"#07374b","weight":770,"align":"left"},
+        {"id":"send-no","type":"text","name":"手札页码","text":"VOL.   06    /    07","x":981,"y":61,"w":223,"h":40,"size":20,"color":"#07374b","weight":600,"align":"right"},
+        {"id":"send-title","type":"title","name":"寄给自己","text":"寄给自己","x":70,"y":188,"w":550,"h":106,"size":99,"color":"#07374b","weight":810,"align":"left"},
+        {"id":"send-sub","type":"text","name":"一张从周末寄来的明信片","text":"一张从周末寄来的明信片","x":77,"y":329,"w":540,"h":51,"size":33,"color":"#006479","weight":560,"align":"left"},
+        {"id":"post","type":"button","name":"现在寄出","text":"现在寄出","x":75,"y":437,"w":209,"h":68,"fill":"#07374b","color":"#ffffff","radius":34,"size":26,"arrow":true,"anchor":[0.78,0.63]},
+        {"id":"send-art","type":"custom","component":"coast","name":"海边灯塔","x":602,"y":151,"w":590,"h":368.75,"fill":"#006479"},
+        {"id":"send-washi","name":"封签纸带","type":"card","x":639,"y":420,"w":516,"h":99,"fill":"#ef553b","radius":8},
+        {"id":"send-conf","type":"text","name":"封签文字","text":"代 收 人    /    下 一 个 我","x":665,"y":432,"w":459,"h":75,"size":29,"color":"#fff7e6","weight":650,"align":"center"}
+      ],
+      "transition": {"type":"shared","direction":"left","duration":1,"guide":true,"source":"send-art","target":"fin-art"},
+      "groups": [{"id":"cover-band","name":"明信片封签","members":["send-washi","send-conf"]}]
+    },
+    {
+      "id": "finish",
+      "name": "抵达海边",
+      "start": 27.5,
+      "end": 32,
+      "background": "#07374b",
+      "elements": [
+        {"id":"fin-art","type":"custom","component":"coast","name":"海边灯塔","x":-4,"y":-50,"w":1288,"h":805,"fill":"#006479"},
+        {"id":"fin-page","name":"寄达卡片","type":"card","x":82,"y":122,"w":554,"h":426,"fill":"#fff7e6","radius":20},
+        {"id":"fin-code","type":"text","name":"W E E K E N D     /     0 7","text":"W E E K E N D     /     0 7","x":136,"y":163,"w":440,"h":52,"size":22,"color":"#ef553b","weight":730,"align":"left"},
+        {"id":"fin-title","type":"title","name":"海边见。","text":"海边见。","x":121,"y":231,"w":488,"h":159,"size":113,"color":"#07374b","weight":830,"align":"left"},
+        {"id":"fin-sub","type":"text","name":"灯塔湾   ·   周末出走手札","text":"灯塔湾   ·   周末出走手札","x":136,"y":410,"w":437,"h":66,"size":32,"color":"#07374b","weight":570,"align":"left"}
+      ],
+      "camera": {
+        "x": 0,
+        "y": 0,
+        "zoom": 1,
+        "keyframes": {
+          "x": [{"time":28.09,"value":0},{"time":30.56,"value":-41.52},{"time":32,"value":0}],
+          "y": [{"time":28.09,"value":0},{"time":30.56,"value":-15.024000000000001},{"time":32,"value":0}],
+          "zoom": [{"time":28.09,"value":1},{"time":30.56,"value":1.048},{"time":32,"value":1}]
+        }
+      }
+    }
+  ],
+  "cursor": {
+    "id": "cursor",
+    "size": 62,
+    "gesture": "auto",
+    "express": "natural",
+    "ripple": true,
+    "tag": {"id":"label","text":"小游","dx":36,"dy":39,"color":"#2975f6"},
+    "motions": [
+      {"id":"walk-1","name":"移向领取","start":0.18,"duration":0.71,"from":[417,447],"to":"pick-ticket","arc":-0.08},
+      {"id":"walk-2","name":"寻找票角","start":1.24,"duration":0.83,"from":"pick-ticket","to":[760,218],"arc":0.16},
+      {"id":"carry-1","type":"drag","name":"拎起整张票","at":2.22,"duration":1.23,"target":"pass-group","grip":[0.23,0.19],"from":[760,218],"to":[872,280],"effect":"move","physics":"swing"},
+      {"id":"walk-3","name":"伸向画外","start":5.47,"duration":0.68,"from":[872,280],"to":[1495,303],"arc":-0.1},
+      {"id":"carry-2","type":"drag","name":"把晚霞拖进来","at":6.16,"duration":1.38,"target":"view-art","grip":[0.24,0.35],"from":[1495,303],"to":[752,302],"effect":"enter","physics":"elastic"},
+      {"id":"walk-4","name":"看一眼帆船","start":7.96,"duration":0.74,"from":[752,302],"to":[920,420],"arc":0.08,"gesture":"point"},
+      {"id":"walk-5","name":"找到纪念章","start":10,"duration":0.61,"from":[920,420],"to":[1042,436],"arc":0.08},
+      {"id":"carry-3","type":"drag","name":"盖章到邮戳位","at":10.83,"duration":1.42,"target":"stamp","grip":[0.5,0.41],"from":[1042,436],"to":[692,271],"effect":"snap","physics":"elastic","landing":"seat"},
+      {"id":"walk-6","name":"收回手","start":12.88,"duration":0.6,"from":[692,271],"to":[819,398],"arc":-0.21},
+      {"id":"walk-7","name":"捏住便签","start":14.57,"duration":0.57,"from":[819,398],"to":[856,246],"arc":-0.09},
+      {"id":"carry-4","type":"drag","name":"把事情甩开","at":15.34,"duration":0.9,"target":"todo","grip":[0.39,0.27],"from":[856,246],"to":[1084,122],"effect":"throw","physics":"swing","flight":"spin"},
+      {"id":"walk-8","name":"指向海面","start":17.1,"duration":0.74,"from":[1084,122],"to":[893,417],"arc":-0.1,"gesture":"direct"},
+      {"id":"walk-9","name":"伸手拿相片","start":19.02,"duration":0.89,"from":[893,417],"to":[457,281],"arc":0.17},
+      {"id":"carry-5","type":"drag","name":"把相片放入口袋","at":20.12,"duration":1.32,"target":"picture","grip":[0.79,0.29],"from":[457,281],"to":[973,342],"effect":"discard","physics":"elastic","landing":"pocket"},
+      {"id":"walk-10","name":"松手收好","start":22.02,"duration":0.44,"from":[973,342],"to":[916,476],"arc":0.08},
+      {"id":"walk-11","name":"拉住封签","start":23.52,"duration":0.47,"from":[916,476],"to":[948,460],"arc":-0.09},
+      {"id":"carry-6","type":"drag","name":"拆掉封签","at":24.16,"duration":0.92,"target":"cover-band","grip":[0.6,0.4],"from":[948,460],"to":[1736,404],"effect":"exit","physics":"rigid"},
+      {"id":"walk-12","name":"回到寄出按钮","start":25.12,"duration":0.93,"from":[1736,404],"to":"post","arc":0.05},
+      {"id":"walk-13","name":"沿海岸滑过","start":28.19,"duration":1.16,"from":"post","to":[847,360],"arc":-0.17},
+      {"id":"walk-14","name":"挥手道别","start":30.14,"duration":1.1,"from":[847,360],"to":[1357,350],"arc":-0.15,"gesture":"open"}
+    ],
+    "clicks": [{"id":"select-1","name":"领取车票","at":1.05,"target":"pick-ticket","sound":"studio-click"},{"id":"select-2","name":"寄出明信片","at":26.3,"target":"post","sound":"studio-click"}]
+  },
+  "cues": [
+    {"id":"line-1","start":0.6,"end":4.08,"text":"这个周末，带上一张去海边的车票。"},
+    {"id":"line-2","start":5.6,"end":8.648,"text":"把窗外的晚霞，拖进明信片。"},
+    {"id":"line-3","start":10.1,"end":12.908,"text":"再给这片海，盖个纪念章。"},
+    {"id":"line-4","start":14.6,"end":17.6,"text":"把手头的琐事，先甩到一边。"},
+    {"id":"line-5","start":19.1,"end":22.052,"text":"把喜欢的风景，放进口袋里。"},
+    {"id":"line-6","start":23.6,"end":26.528,"text":"寄给下一个，想出发的自己。"},
+    {"id":"line-7","start":28.1,"end":30.692,"text":"下个周末，我们海边见。"}
+  ],
+  "assets": [
+    {"id":"studio-narration","type":"audio","sha256":"b320fc4f864f3bce15d130c82279bb0265a9ad731bf55e0139aba4751a6c2668","path":"assets/studio-voice.mp3","duration":32},
+    {"id":"studio-music","type":"audio","sha256":"7ae3628df309ac3d581db0a78384737be51021e082bd2d657a8654b4a89fcbaf","path":"assets/studio-music.mp3","duration":32},
+    {"id":"studio-click","type":"audio","sha256":"1e6a83e439e93f48d7ada9a4adfaf276c81e5a5f05ba1f43769834cabcc008f9","path":"assets/studio-click.wav","duration":0.205}
+  ],
+  "audio": "studio-narration",
+  "audioVolume": 1,
+  "effectsVolume": 0.47,
+  "music": {"asset":"studio-music","start":0,"end":32,"inPoint":0,"volume":0.66,"fadeIn":0.03,"fadeOut":1.35,"duck":true},
+  "narration": {
+    "voice": "zh-CN-XiaoxiaoNeural",
+    "rate": "+3%",
+    "lines": [
+      {"id":"line-1","text":"这个周末，带上一张去海边的车票。"},
+      {"id":"line-2","text":"把窗外的晚霞，拖进明信片。"},
+      {"id":"line-3","text":"再给这片海，盖个纪念章。"},
+      {"id":"line-4","text":"把手头的琐事，先甩到一边。"},
+      {"id":"line-5","text":"把喜欢的风景，放进口袋里。"},
+      {"id":"line-6","text":"寄给下一个，想出发的自己。"},
+      {"id":"line-7","text":"下个周末，我们海边见。"}
+    ]
+  }
+}

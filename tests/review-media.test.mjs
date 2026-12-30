@@ -196,6 +196,58 @@ test('24 fps 的移动按钮在第 29 帧触发，离线 HTML、工作台和 MP4
   }
 });
 
+test('录屏转场写入可见合成像素，原始片段帧不可提取，字幕与指针仍可单独绘制', integration, async t => {
+  const { root, video, scene, mediaAsset } = fixture(t, 2);
+  video.width = 160;
+  video.height = 90;
+  video.fps = 12;
+  const asset=mediaAsset('source','private-recording.mp4','video',
+    ['-i','color=c=red:s=160x90:r=12:d=2','-c:v','libx264','-crf','0','-pix_fmt','yuv420p','-metadata','title=不可发布的录屏'],2);
+  const rec = { id:'film',type:'video',asset,x:0,y:0,w:160,h:90,mask:{x:0,y:0,w:12,h:18} };
+  scene.end=1;
+  scene.elements=[rec];
+  scene.transition={type:'slide',duration:1,direction:'left',guide:true};
+  video.scenes.push({id:'next',start:1,end:2,background:'#00ff00',elements:[]});
+  video.cursor={id:'pointer',size:16,gesture:'auto',motions:[{id:'tour',start:0,duration:1.8,from:[21,27],to:[127,29]}]};
+  video.cues=[{id:'subtitle',start:.25,end:1.9,text:'海边见'}];
+  const file=await exportVideo(root,video,options);
+  const {clips,composites}=content(file);
+  assert.equal(clips.length,1);
+  assert.equal(clips[0].frames.length,12);
+  assert.equal(clips[0].frames.filter(Boolean).length,6);
+  assert.ok(clips[0].frames.slice(6).every(x=>x===null));
+  assert.deepEqual(Object.keys(composites).map(Number),Array.from({length:12},(_,i)=>6+i));
+  const html=readFileSync(file,'utf8');
+  assert.ok(!html.includes('不可发布的录屏'));
+  assert.ok(!html.includes('private-recording.mp4'));
+  const frames=[12,11,6,5,0,17,18,23];
+  const captured=[];
+  await withCanvas(root,html,async(capture,evaluate)=>{
+    for(const n of frames)captured.push(await capture(n));
+    const pixel=await evaluate('document.querySelector("canvas").getContext("2d").getImageData(147,50,1,1).data[1]');
+    assert.ok(pixel>243);
+    await capture(12);
+    await evaluate('document.getElementById("captions").click();true');
+    const noCaptions = await capture(12);
+    assert.notDeepEqual(noCaptions,captured[0]);
+    assert.notDeepEqual(noCaptions,fromData(composites[12]));
+  });
+  const rgb=bytes=>run(['-f','image2pipe','-i','pipe:0','-pix_fmt','rgb24','-f','rawvideo','pipe:1'],bytes);
+  const combined=rgb(Buffer.concat(captured));
+  const size=160*90*3;
+  const first=combined.subarray(4*size,5*size);
+  assert.ok(first[0]<4 && first[1]<4 && first[2]<4, '首帧隐私区域应为黑色');
+  assert.ok(combined[20*3]>230 && combined[140*3+1]>230,'转场中点显示左右两侧');
+  const movie=await exportVideo(root,video,{...options, format:'mp4'});
+  const raw=run(['-i',movie,'-pix_fmt','rgb24','-f','rawvideo','pipe:1']);
+  assert.equal(raw.length,24*size);
+  for (const [index,n] of frames.entries()){
+    const a=combined.subarray(size*index,size*(index+1));
+    const b=raw.subarray(size*n,size*(n+1));
+    assert.ok(a.reduce((s,v,i)=>s+Math.abs(v-b[i]),0)/size<6,'MP4 与独立页不一致，帧 '+n);
+  }
+});
+
 test('60 秒录屏仅交付选中的 5 秒 RGB 像素，正式版和预览稿都不能还原遮挡和未用声音', integration, async t => {
   const { root, video, scene, mediaAsset } = fixture(t, 5);
   const asset = mediaAsset('recording', '含敏感信息的录屏.mp4', 'video', [

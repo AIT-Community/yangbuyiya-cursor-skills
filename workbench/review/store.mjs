@@ -4,6 +4,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual as same } from 'node:util';
+import { usesStudio } from './runtime/studio-check.mjs';
 import { check } from './runtime/check.mjs';
 import { bytes, digest, ensure, readJSON, transaction, write, writeJSON } from './store-io.mjs';
 import { differences, diffPaths, manualPaths, checkGesture, merge } from './store-diff.mjs';
@@ -20,16 +21,17 @@ function text(value, field) {
 
 function manifest(root) {
   const p = readJSON(root, entry);
-  ensure(p?.format === 'cursor-review' && p.schemaVersion === 1 && [1,2].includes(p.engineVersion),
+  ensure(p?.format === 'cursor-review' && p.schemaVersion === 1 && [1,2,3].includes(p.engineVersion),
     '工程格式或运行库版本不兼容，请用原工作台打开');
   ensure(p.id && Array.isArray(p.items) && p.history?.at(-1)?.version === p.version,
     '工程索引不完整');
   return p;
 }
 
-function validate(root, video) {
+function validate(root, video, engineVersion) {
   const { errors } = check(video, root);
   ensure(!errors.length, '工程检查未通过：' + errors.join('；'));
+  ensure(!usesStudio(video) || (engineVersion===3 && !video.legacy),'请先升级工程副本再使用新手势、组合或转场');
 }
 
 function snapshot(root, p, n = p.version) {
@@ -43,7 +45,7 @@ export function version(root, n) {
 }
 
 function publish(root, p, video, label, manual, changes) {
-  validate(root, video);
+  validate(root, video, p.engineVersion);
   const version = p.version + 1;
   const file = 'versions/v' + version + '-' + randomUUID() + '/video.json';
   const hash = writeJSON(root, file, video);
@@ -125,7 +127,7 @@ export function read(root) { return state(root, manifest(root)); }
 
 function draft(root, p, video, source = 'title') {
   if (video !== null) {
-    validate(root, video);
+    validate(root, video, p.engineVersion);
     const official = snapshot(root, p);
     if (['gesture','replace'].includes(source)) checkGesture(p.draft || official, video,source==='replace');
     // The title-only client must preserve every other edit in the visible draft.
@@ -163,7 +165,7 @@ function validateAnchor(video, anchor) {
     Number.isInteger(frame) && frame >= 0 && frame < Math.ceil(video.duration * video.fps) &&
     Math.abs(frame - time * video.fps) < 1.001 && Number.isFinite(localTime) &&
     Math.abs(localTime + scene.start - time) < 1 / video.fps, '标注分镜或时间已变化，请重新定位');
-  if (elementId) ensure(scene.elements.some(el => el.id === elementId) ||
+  if (elementId) ensure(scene.elements.some(el => el.id === elementId) || scene.groups?.some(g => g.id === elementId) ||
     [video.cursor?.id, video.cursor?.tag?.id].includes(elementId), '标注对象已变化，请重新定位');
   if (actionId) ensure([...(video.cursor?.motions ?? []), ...(video.cursor?.clicks ?? [])]
     .some(a => a.id === actionId), '标注动作已变化，请重新定位');
@@ -191,7 +193,9 @@ function saveShots(root, dir, shots) {
   return saved;
 }
 
-function submit(root, p, requests) {
+function submit(root, p, requests, directive='') {
+  ensure(typeof directive==='string' && directive.length <= 4000, '统一要求最多 4000 个字符');
+  const shared=directive.trim()?{directive: directive.trim()}:{};
   ensure(Array.isArray(requests) && requests.length, '请先添加修改意见');
   save(root, p);
   const batch = randomUUID();
@@ -215,7 +219,7 @@ function submit(root, p, requests) {
     validateAnchor(reference, anchor);
     const record = {
       batch, round, base: p.version, status: 'pending', attempt: '', attempts: [],
-      createdAt: now(), prompt: text(request.prompt, '意见'), anchor,
+      createdAt: now(), prompt: text(request.prompt, '意见'), anchor, ...shared,
       shots: saveShots(root, dir, request.shots), requestFile: dir + '/request.json',
     };
     const file = {
@@ -229,7 +233,7 @@ function submit(root, p, requests) {
     item.rounds.push(record);
   }
   writeJSON(root, 'annotations/' + batch + '/index.json',
-    { projectId: p.id, batch, base: p.version, ids });
+    { projectId: p.id, batch, base: p.version, ids, ...shared });
 }
 
 function claim(root, p, op) {
@@ -279,7 +283,7 @@ function complete(root, p, op) {
   if (failed) text(op.error, '失败原因');
   else {
     text(op.summary, '修改摘要');
-    validate(root, op.video);
+    validate(root, op.video,p.engineVersion);
     paths = diffPaths(snapshot(root, p, first.base), op.video);
     ensure(paths.length && Array.isArray(op.paths) && same([...paths].sort(), [...op.paths].sort()),
       '候选与声明的差异不符，请核对实际路径：' + paths.join('、'));
@@ -361,12 +365,16 @@ export function promoteCopy(root, sourceId) {
     ensure(p.id===sourceId&&!p.draft,'请先保存手调后再升级');
     ensure(!p.items.some(i=>['processing','ready'].includes(select(i).status)), '请先处理正在进行的回改或待确认结果');
     const video=snapshot(root,p);
-    if(!video.legacy)p.previousPlayerHash=digest(bytes(root,'runtime/player-v1.js'));
+    p.previousPlayers={};
+    for(const n of [1,2]){
+      const file='runtime/player-v'+n+'.js';
+      if(existsSync(join(root,file)))p.previousPlayers[n]=digest(bytes(root,file));
+    }
     if(video.legacy)video.legacy.fixRelease=true;
-    else video.runtime=2;
+    video.runtime=3;
     p.id=randomUUID();
     p.sourceId=sourceId;
-    p.engineVersion=2;
+    p.engineVersion=3;
     publish(root,p,video,'升级运行库副本',p.history.at(-1).manual,['/runtime']);
     p.revision++;
     writeJSON(root,entry,p);
@@ -387,7 +395,7 @@ function update(root, p, op) {
     case 'replace': return draft(root,p,op.video,'replace');
     case 'edit': return draft(root, p, op.video, 'gesture');
     case 'save': return save(root, p);
-    case 'submit': return submit(root, p, op.requests);
+    case 'submit': return submit(root, p, op.requests, op.directive);
     case 'accept':
     case 'reject': return review(root, p, op);
     case 'restore': {
@@ -395,11 +403,13 @@ function update(root, p, op) {
       ensure(Number.isSafeInteger(op.target), '请指定要恢复的历史版本');
       const selected = snapshot(root, p, op.target);
       const source = p.history.find(record => record.version === op.target);
-      ensure(source.schemaVersion === p.schemaVersion && [1, 2].includes(source.engineVersion),
+      ensure(source.schemaVersion === p.schemaVersion && [1, 2, 3].includes(source.engineVersion),
         '历史版本的工程格式或运行库版本不兼容，已保留当前版本');
-      if (p.previousPlayerHash && selected.runtime!==2) {
-        ensure(existsSync(join(root,'runtime/player-v1.js'))&&
-          digest(bytes(root,'runtime/player-v1.js'))===p.previousPlayerHash,'旧播放器缺失或已变化，不能切换历史运行库');
+      const n=source.engineVersion;
+      const expected=p.previousPlayers?.[n] ?? (n===1 ? p.previousPlayerHash : undefined);
+      if (expected) {
+        const file='runtime/player-v'+n+'.js';
+        ensure(existsSync(join(root,file))&&digest(bytes(root,file))===expected,'旧播放器缺失或已变化，不能切换历史运行库');
       }
       const paths = restorePaths(snapshot(root, p), selected);
       if (!paths.length) return false;

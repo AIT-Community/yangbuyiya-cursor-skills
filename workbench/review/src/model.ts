@@ -24,9 +24,31 @@ export interface Visual extends Box {
   inPoint?: number
   keyframes?: Record<string, Keyframe[]>
   component?: string
+  angle?: number
   mask?: unknown
 }
+export type Gesture =
+  'auto' | 'classic' | 'arrow' | 'point' | 'open' | 'half' | 'fist' | 'pinch' | 'direct' | 'pen'
+export type DragEffect = 'move' | 'enter' | 'exit' | 'throw' | 'discard' | 'snap'
+export type Physics = 'rigid' | 'elastic' | 'swing'
+export interface Group {
+  id: string
+  name: string
+  members: string[]
+  locked?: boolean
+}
+export interface Transition {
+  type: 'slide' | 'reveal' | 'card' | 'throw' | 'cover' | 'shared'
+  direction: 'left' | 'right' | 'up' | 'down'
+  duration: number
+  guide: boolean
+  source?: string
+  target?: string
+}
 export interface Scene {
+  background?: string
+  groups?: Group[]
+  transition?: Transition
   camera?: { x: number; y: number; zoom: number; keyframes?: Partial<Record<'x' | 'y' | 'zoom', Keyframe[]>> }
   id: string
   name: string
@@ -65,6 +87,13 @@ export interface Narration {
   lines: { id: string; text: string }[]
 }
 export interface Motion {
+  name?: string
+  gesture?: Gesture
+  grip?: [number, number]
+  effect?: DragEffect
+  physics?: Physics
+  landing?: string
+  flight?: 'straight' | 'arc' | 'spin'
   type?: string
   at?: number
   from?: string | [number, number]
@@ -95,6 +124,8 @@ export interface Video {
   duration: number
   scenes: Scene[]
   cursor?: {
+    gesture?: Gesture
+    express?: 'subtle' | 'natural' | 'lively'
     id: string
     size?: number
     theme?: string
@@ -112,6 +143,7 @@ export interface Video {
     }
     motions?: Motion[]
     clicks?: {
+      name?: string
       id: string
       at: number
       target?: string | null
@@ -124,6 +156,18 @@ export interface Video {
   }
   assets?: Asset[]
   audio?: string
+  audioVolume?: number
+  effectsVolume?: number
+  music?: {
+    asset: string
+    start: number
+    end: number
+    inPoint?: number
+    volume?: number
+    fadeIn?: number
+    fadeOut?: number
+    duck?: boolean
+  }
   cues?: Cue[]
   audioClip?: Clip
   narration?: Narration
@@ -142,6 +186,7 @@ export type Anchor = {
   range?: Span
 }
 export type RequestNote = {
+  checked?: boolean
   id?: string
   round?: number
   anchor: Anchor
@@ -152,6 +197,7 @@ export type RequestNote = {
 }
 export type Status = 'pending' | 'processing' | 'ready' | 'accepted' | 'rejected' | 'failed'
 export type Round = {
+  directive?: string
   round: number
   prompt: string
   status: Status
@@ -186,6 +232,7 @@ export interface State {
     mode: string
     edit: boolean
     cursorOnly: boolean
+    studio?: boolean
     old: boolean
     canUpgrade: boolean
   }
@@ -207,9 +254,21 @@ export type Images = Record<
 >
 declare global {
   interface Window {
+    ReviewHands?: {
+      preview(ctx: CanvasRenderingContext2D, gesture: string, theme?: string): void
+      draw(ctx: CanvasRenderingContext2D, pose: Record<string, unknown>, theme?: string): void
+    }
     ReviewPlayer: {
+      sceneTime(video: Video, scene: Scene, time: number): number
+      gripBox(video: Video, id: string, motionId: string): Box | undefined
+      groupBox(video: Video, groupId: string, t: number): Box | undefined
+      transitionAt(
+        video: Video,
+        t: number,
+      ): (Transition & { start: number; end: number; progress: number; from: Scene; to: Scene }) | undefined
       path(video: Video, motion: Motion): (time: number) => { x: number; y: number }
       motion(video: Video): (time: number) => { x: number; y: number }
+      cameraAt(scene: Scene, t: number): { x: number; y: number; zoom: number }
       camera(video: Video, t: number): { x: number; y: number; zoom: number }
       sampleElement(el: Visual, t: number): Visual
       motionRange(m: Motion): { start: number; end: number }
@@ -274,26 +333,42 @@ export function anchorAt(
 // Use stable identities and local time. Absolute time is evidence, never a
 // substitute for a deleted object or an ambiguous motion.
 export function relocate(v: Video, a: Anchor): Anchor | null {
-  const ss = v.scenes.filter((s) => a.elementId && s.elements.some((e) => e.id === a.elementId))
+  const ss = v.scenes.filter(
+    (s) =>
+      a.elementId &&
+      (s.elements.some((e) => e.id === a.elementId) || s.groups?.some((g) => g.id === a.elementId)),
+  )
   if (ss.length > 1) return null
   const scene = ss[0] || v.scenes.find((s) => s.id === a.sceneId)
   if (!scene) return null
   let t = scene.start + a.localTime
   if (a.actionId) {
     const motion = v.cursor?.motions?.find((m) => m.id === a.actionId)
-    if (!motion) return null
-    const { start, end } = window.ReviewPlayer.motionRange(motion)
-    if (t < start || t >= end) t = Math.ceil(start * v.fps - 1e-8) / v.fps
+    if (motion) {
+      const { start, end } = window.ReviewPlayer.motionRange(motion)
+      if (t < start || t >= end) t = Math.ceil(start * v.fps - 1e-8) / v.fps
+    } else {
+      const click = v.cursor?.clicks?.find((c) => c.id === a.actionId)
+      if (!click) return null
+      t = window.ReviewPlayer.eventTime(click.at, v.fps)
+    }
   }
   if (t >= scene.end || t < scene.start || sceneAt(v, moment(v, t))?.id !== scene.id) return null
-  if (a.elementId && !window.ReviewPlayer.objects(v, moment(v, t)).some((o) => o.id === a.elementId))
-    return null
+  if (a.elementId && !markedBox(v, moment(v, t), a.elementId)) return null
   const offset = t - a.time
   const range: Span | undefined = a.range ? [a.range[0] + offset, a.range[1] + offset] : undefined
   if (range && (range[0] < 0 || range[1] > v.duration)) return null
   return anchorAt(v, t, a.elementId, a.rect, range, a.actionId)
 }
 
+export function markedBox(v: Video, t: number, id: string) {
+  return (
+    window.ReviewPlayer.objects(v, t).find((o) => o.id === id) ??
+    (v.scenes.some((s) => s.groups?.some((g) => g.id === id))
+      ? window.ReviewPlayer.groupBox?.(v, id, t)
+      : undefined)
+  )
+}
 export function capture(v: Video, a: Anchor, images: Images) {
   const canvas = document.createElement('canvas')
   canvas.width = v.width
@@ -301,7 +376,7 @@ export function capture(v: Video, a: Anchor, images: Images) {
   const c = canvas.getContext('2d')!
   window.ReviewPlayer.draw(c, v, a.time, images)
   const original = canvas.toDataURL()
-  const mark = a.rect || window.ReviewPlayer.objects(v, a.time).find((o) => o.id === a.elementId)
+  const mark = a.rect || (a.elementId && markedBox(v, a.time, a.elementId))
   let crop
   if (mark) {
     const { x, y, w, h } = mark

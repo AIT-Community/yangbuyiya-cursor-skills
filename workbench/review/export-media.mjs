@@ -119,7 +119,8 @@ export async function withCanvas(dir, html, consume, clips = []) {
     await consume(async frame => {
       const pixels = [];
       for (const clip of clips) {
-        const file = clip.frames[frame - clip.first];
+        if(frame < clip.head || frame >= clip.tail) continue;
+        const file = clip.frames[Math.max(0,Math.min(clip.frames.length-1,frame - clip.first))];
         if (!file) continue;
         if (!/^clip-\d+-\d+\.png$/.test(file)) throw Error('临时帧引用无效');
         const bytes = readFileSync(join(dir, file));

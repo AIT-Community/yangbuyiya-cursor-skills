@@ -1,8 +1,13 @@
 <script setup lang="ts">
 import { computed, shallowRef } from 'vue'
 import { Lock, LockOpen, Pencil, Plus, X } from 'lucide-vue-next'
-import { clone, type Video, type Motion } from './model'
+import { clone, clock, type Video, type Motion } from './model'
 import { rounded } from './elementEditing'
+import DragControls from './DragControls.vue'
+import GesturePicker from './GesturePicker.vue'
+import { movement } from './events'
+import { canBind } from './dragEditing'
+import { leafIds, sceneFor, lockedTarget } from './groupEditing'
 import {
   currentMotion,
   getMotion,
@@ -27,6 +32,7 @@ const p = defineProps<{
   fullPath: boolean
   comparePath?: boolean
   cursorOnly?: boolean
+  studio?: boolean
 }>()
 const emit = defineEmits<{
   change: [video: Video]
@@ -38,6 +44,7 @@ const emit = defineEmits<{
 }>()
 const m = computed(() => currentMotion(p.video, p.time, p.actionId))
 const drag = computed(() => m.value?.type === 'drag')
+const protectedObject = computed(() => drag.value && lockedTarget(p.video, m.value?.target))
 const rows = computed(() =>
   (m.value?.via ?? []).map((v) => ({
     ...viaPoint(v),
@@ -69,11 +76,28 @@ const stamp = shallowRef(0)
 const value = (e: Event) => (e.target as HTMLInputElement).value
 const number = (e: Event) => (e.target as HTMLInputElement).valueAsNumber
 const elements = computed(() => p.video.scenes.flatMap((s) => s.elements))
+const availableEnds = computed(() =>
+  m.value ? ends(m.value).filter((k) => !m.value?.grip || (k === 'to' && m.value.effect !== 'exit')) : [],
+)
+const availableElements = computed(() => {
+  const target = m.value?.target
+  const scene = target ? sceneFor(p.video, target) : undefined
+  if (!target || !scene) return elements.value
+  const ids = new Set(leafIds(scene, target))
+  return elements.value.filter((e) => !ids.has(e.id))
+})
 const hasShape = computed(() => rows.value.length || m.value?.bends?.length)
-const confirmation = () =>
-  !hasShape.value || window.confirm('将替换本段途经点、到达时间和拉线偏移，保留起终点和总时长。继续吗？')
+function confirmation() {
+  if (rows.value.some((r) => r.fixed)) {
+    emit('tip', '请先解除固定途经点，再替换路径')
+    return false
+  }
+  return (
+    !hasShape.value || window.confirm('将替换本段途经点、到达时间和拉线偏移，保留起终点和总时长。继续吗？')
+  )
+}
 function edit(change: (m: Motion, v: Video) => void) {
-  if (!m.value || p.busy || p.video.cursor?.locked) return
+  if (!m.value || p.busy || p.video.cursor?.locked || protectedObject.value) return
   const copy = clone(p.video)
   const action = getMotion(copy, m.value.id)!
   try {
@@ -157,10 +181,10 @@ function chooseMotion(e: Event) {
 <template>
   <div v-if="m && span" class="motion">
     <div class="rule-row">
-      <b>{{ drag ? '惯性拖拽' : normal(m) ? '运动轨迹' : '八字盘旋' }}</b>
+      <b>{{ drag ? (m.grip ? '拖拽动作' : '惯性拖拽') : normal(m) ? '运动轨迹' : '八字盘旋' }}</b>
       <span class="grow" /><small>{{ rounded(span.start) }} – {{ rounded(span.end) }} s</small>
       <button
-        :disabled="busy || video.cursor?.locked"
+        :disabled="busy || video.cursor?.locked || protectedObject"
         :title="m.locked ? '解锁动作' : '锁定动作'"
         @click="edit((a) => (a.locked = !a.locked))"
       >
@@ -170,7 +194,9 @@ function chooseMotion(e: Event) {
     <label
       >当前动作
       <select :value="m.id" @change="chooseMotion">
-        <option v-for="a in video.cursor?.motions" :key="a.id" :value="a.id">{{ a.id }}</option>
+        <option v-for="a in video.cursor?.motions" :key="a.id" :value="a.id">
+          {{ studio ? clock(a.at ?? a.start, video.fps) + ' · ' + movement(video, a) : a.id }}
+        </option>
       </select>
     </label>
     <div class="row switches">
@@ -186,7 +212,23 @@ function chooseMotion(e: Event) {
       </button>
     </div>
     <small v-if="comparePath">灰色虚线表示上次正式保存的轨迹</small>
-    <fieldset :key="stamp" :disabled="busy || m.locked || video.cursor?.locked">
+    <p v-if="protectedObject">拖拽对象已锁定，请先解锁组合及成员。</p>
+    <fieldset :key="stamp" :disabled="busy || m.locked || video.cursor?.locked || protectedObject">
+      <GesturePicker
+        v-if="studio"
+        action
+        :selected="m.gesture"
+        :theme="video.cursor?.theme"
+        :fallback="video.cursor?.gesture ?? (m.grip ? 'auto' : 'classic')"
+        @change="
+          (gesture) =>
+            edit((a) => {
+              if (gesture) a.gesture = gesture
+              else delete a.gesture
+            })
+        "
+      />
+      <DragControls v-if="studio && drag && !cursorOnly" :video="video" :action="m" @edit="edit" />
       <template v-if="normal(m)">
         <div class="modes">
           <button
@@ -205,7 +247,7 @@ function chooseMotion(e: Event) {
             <Pencil />{{ drawPath ? '取消手绘' : '手绘' }}
           </button>
         </div>
-        <p>拖动蓝线局部避让，双击轨迹加点。交叉时按播放头选中橙色分支。</p>
+        <p>拖动轨迹局部避让，双击轨迹加点。交叉时按播放头选中橙色分支。</p>
         <div class="fields">
           <label v-if="mode !== 'route'"
             >弧度<input type="number" step=".01" :value="m.arc ?? 0.16" @change="parameter('arc', $event)"
@@ -241,7 +283,14 @@ function chooseMotion(e: Event) {
         </button>
       </template>
       <template v-else>
-        <p>
+        <p v-if="m.grip && m.effect === 'enter'">拖动「放」改变入场落点。</p>
+        <p v-else-if="m.grip && m.effect === 'exit'">拖动「抓」调整抓取位置，选择画面边缘改变离场方向。</p>
+        <p v-else-if="m.grip">
+          拖动「抓」和「放」调整抓放位置，{{
+            m.via?.length ? '编号点可改变途经位置' : '拖动轨迹中段改变弧度'
+          }}。
+        </p>
+        <p v-else>
           {{
             drag
               ? '拖动编号点调整换向位置，紫色手柄调整抓取偏移。'
@@ -254,11 +303,11 @@ function chooseMotion(e: Event) {
             <input
               type="number"
               step=".01"
-              :value="m[key] ?? defaults[key]"
+              :value="rounded(m[key] ?? (key === 'arc' && m.physics === 'rigid' ? 0 : defaults[key]))"
               @change="parameter(key, $event)"
             />
           </label>
-          <template v-if="drag">
+          <template v-if="drag && !m.grip">
             <label v-for="(axis, i) in ['X', 'Y']" :key="axis"
               >抓取偏移 {{ axis
               }}<input type="number" :value="m.pin?.[i] ?? (i ? -80 : 0)" @change="pin(i, $event)"
@@ -266,6 +315,11 @@ function chooseMotion(e: Event) {
           </template>
         </div>
       </template>
+      <details v-if="studio && !cursorOnly && canBind(video, m)">
+        <summary>将本段移动改为拖拽</summary>
+        <p>保留时长和终点，从选中对象起拖。</p>
+        <DragControls :video="video" :action="m" @edit="edit" />
+      </details>
       <template v-if="rows.length">
         <div class="via">
           <small>#</small><small>X</small><small>Y</small><small>{{ drag ? '停留秒' : '到达秒' }}</small>
@@ -292,6 +346,7 @@ function chooseMotion(e: Event) {
             :placeholder="drag ? '0' : '自动'"
             :aria-label="'途经点 ' + (i + 1) + (drag ? ' 停留秒数' : ' 到达秒数')"
             :value="row.time ?? ''"
+            :disabled="row.fixed"
             @change="point(i, 'time', $event)"
           />
           <button
@@ -303,19 +358,19 @@ function chooseMotion(e: Event) {
           >
             <Lock v-if="row.fixed" /><LockOpen v-else />
           </button>
-          <button :title="'移除途经点 ' + (i + 1)" @click="remove(i)"><X /></button>
+          <button :title="'移除途经点 ' + (i + 1)" :disabled="row.fixed" @click="remove(i)"><X /></button>
         </div>
         <small>{{ drag ? '停留秒数不计入每一程的运动时长。' : '时间相对本段起点，留空自动分配。' }}</small>
       </template>
-      <div v-if="!cursorOnly" class="rule-row">
-        <b>绑定</b><span class="grow" /><small>共享端点同步调整</small>
+      <div v-if="!cursorOnly && availableEnds.length" class="rule-row">
+        <b>绑定</b><span class="grow" /><small v-if="!m.grip">共享端点同步调整</small>
       </div>
-      <div v-if="!cursorOnly" class="fields">
-        <label v-for="key in ends(m)" :key="key"
+      <div v-if="!cursorOnly && availableEnds.length" class="fields">
+        <label v-for="key in availableEnds" :key="key"
           >{{ names[key] }}
           <select :value="typeof m[key] === 'string' ? m[key] : ''" @change="binding(key, $event)">
             <option value="">{{ typeof m[key] === 'string' ? '解除绑定' : '自由位置' }}</option>
-            <option v-for="el in elements" :key="el.id" :value="el.id">
+            <option v-for="el in key === 'to' ? availableElements : elements" :key="el.id" :value="el.id">
               {{ el.name || el.text || el.id }}
             </option>
           </select>

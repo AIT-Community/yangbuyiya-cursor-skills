@@ -1,5 +1,5 @@
 import type { Video, Motion, Span } from './model'
-export type Kind = '画面' | '鼠标' | '字幕' | '音频' | '点击'
+export type Kind = '画面' | '鼠标' | '字幕' | '音频' | '音乐' | '点击'
 export type Item = {
   kind: Kind
   id: string
@@ -54,10 +54,11 @@ export function adjust(video: Video, item: Item, edge: Edge, delta: number): Vid
   if (a < 0 || b > v.duration + 1e-7 || (item.kind !== '点击' && b - a < 1 / v.fps - 1e-7))
     throw Error('片段超出时间范围或不足一帧')
   function trim(source: { inPoint?: number }, id?: string) {
-    const offset = round((source.inPoint ?? 0) + (edge === 'left' ? delta : 0))
+    const offset = (source.inPoint ?? 0) + (edge === 'left' ? a - start : 0)
     const length = v.assets?.find((x) => x.id === id)?.duration
-    if (offset < 0 || (length != null && offset + b - a > length + 1e-6)) throw Error('裁剪超出原始素材长度')
-    source.inPoint = offset
+    if (offset < -1e-8 || (length != null && offset + b - a > length + 1e-8))
+      throw Error('裁剪超出原始素材长度')
+    return Math.max(0, Math.round(offset * 1e9) / 1e9)
   }
   switch (item.kind) {
     case '点击':
@@ -71,15 +72,33 @@ export function adjust(video: Video, item: Item, edge: Edge, delta: number): Vid
       break
     case '音频': {
       const clip = v.audioClip ?? { start, end, inPoint: 0 }
-      trim(clip, v.audio)
+      clip.inPoint = trim(clip, v.audio)
       v.audioClip = { ...clip, start: a, end: b }
+      break
+    }
+    case '音乐': {
+      const music = v.music
+      if (!music || music.asset !== item.id) throw Error('配乐已更换，请重新选取')
+      const inPoint = trim(music, music.asset)
+      if (edge === 'left') music.inPoint = inPoint
+      music.start = a
+      music.end = b
+      // Preserve the untouched end first when a trim no longer fits both fades.
+      const fades = edge === 'left' ? (['fadeOut', 'fadeIn'] as const) : (['fadeIn', 'fadeOut'] as const)
+      let remaining = round(b - a)
+      for (const key of fades) {
+        const fade = music[key]
+        if (fade === undefined) continue
+        music[key] = Math.min(fade, remaining)
+        remaining = Math.max(0, Math.round((remaining - music[key]) * 1e9) / 1e9)
+      }
       break
     }
     case '画面': {
       const scene = v.scenes[i],
         el = scene.elements.find((e) => e.id === item.id)!
       if (a < scene.start || b > scene.end + 1e-6) throw Error('画面元素不能超出所属分镜')
-      if (el.type === 'video') trim(el, el.asset)
+      if (el.type === 'video') el.inPoint = trim(el, el.asset)
       for (const sequence of Object.values(el.keyframes || {})) {
         let prev = -Infinity
         for (const k of sequence) {

@@ -10,7 +10,7 @@ import {
   watchEffect,
 } from 'vue'
 import Konva from 'konva/lib/Core'
-import { Lock, LockOpen, Pencil, Plus, Trash2, Waves } from 'lucide-vue-next'
+import { Group, Ungroup, Hand, Lock, LockOpen, Pencil, Plus, Trash2, Waves } from 'lucide-vue-next'
 import { clamp, clone, moment, type Box, type Video, type Images, type Visual } from './model'
 import {
   cornerPoint,
@@ -44,24 +44,58 @@ import {
   type Sample,
 } from './pathEditing'
 import { drawOverlay } from './editOverlay'
+import {
+  assertEditable,
+  bounds,
+  breakGroup,
+  createGroup,
+  groupById,
+  hasDrag,
+  hitVisual,
+  inheritedLock,
+  leafIds,
+  moveTogether,
+  parents,
+  resolveTarget,
+  sceneFor,
+  studioObjects,
+} from './groupEditing'
+import {
+  absoluteGrip,
+  appendDrag,
+  beyond,
+  dragSlots,
+  relativeGrip,
+  suggestDrag,
+  type DragPlan,
+  type Pair,
+} from './dragEditing'
+import DragComposer from './DragComposer.vue'
 import { videoFrames } from './videoFrames'
 
-const p = defineProps<{
-  video: Video
-  time: number
-  images: Images
-  playing: boolean
-  mode: 'select' | 'mark' | 'readonly'
-  selected?: string
-  box?: Box
-  label?: string
-  actionId?: string
-  autoKey?: boolean
-  drawPath?: boolean
-  fullPath?: boolean
-  original?: Video
-  cursorOnly?: boolean
-}>()
+const p = withDefaults(
+  defineProps<{
+    video: Video
+    time: number
+    images: Images
+    playing: boolean
+    mode: 'select' | 'mark' | 'readonly'
+    selected?: string
+    box?: Box
+    label?: string
+    actionId?: string
+    autoKey?: boolean
+    drawPath?: boolean
+    fullPath?: boolean
+    original?: Video
+    cursorOnly?: boolean
+    studio?: boolean
+    showRoute?: boolean
+    safeArea?: boolean
+    previewRipple?: boolean
+  }>(),
+  { previewRipple: undefined },
+)
 const emit = defineEmits<{
   pause: []
   select: [id?: string]
@@ -72,6 +106,7 @@ const emit = defineEmits<{
   tip: [msg: string]
   action: [id: string]
   drawPath: [v: boolean]
+  createdDrag: [video: Video, id: string]
 }>()
 const board = useTemplateRef('board')
 const frame = useTemplateRef('frame')
@@ -83,25 +118,70 @@ const scale = shallowRef(1)
 const draft = shallowRef<Video>()
 const video = computed(() => draft.value ?? p.video)
 const time = computed(() => moment(p.video, p.time))
-const editable = computed(() => p.mode === 'select' && !p.playing && !!window.ReviewPlayer.sampleElement)
+const transitioning = computed(() => !!window.ReviewPlayer.transitionAt?.(p.video, time.value))
+const editable = computed(
+  () => p.mode === 'select' && !p.playing && !transitioning.value && !!window.ReviewPlayer.sampleElement,
+)
+const interactive = computed(() => p.studio && !p.cursorOnly && p.mode === 'select')
+const scene = computed(() => video.value.scenes.find((s) => s.start <= time.value && s.end > time.value))
+const extra = shallowRef<string[]>([])
+const plan = shallowRef<DragPlan>()
 function objectsAt(source: Video) {
-  const all = window.ReviewPlayer.objects(source, p.time)
+  const all =
+    p.studio && !p.cursorOnly
+      ? studioObjects(source, time.value, 'canvas')
+      : window.ReviewPlayer.objects(source, time.value)
   return p.cursorOnly && p.mode === 'select'
     ? all.filter((o) => o.type === 'cursor' || o.type === 'tag')
     : all
 }
 const objects = computed(() => (p.playing ? [] : objectsAt(video.value)))
-const selection = computed(() => objects.value.find((o) => o.id === p.selected))
+const primary = computed(() => objects.value.find((o) => o.id === p.selected))
+const members = computed(() => objects.value.filter((o) => o.id === p.selected || extra.value.includes(o.id)))
+const selection = computed(() => {
+  const obj = primary.value
+  if (!obj) return
+  if (members.value.length > 1)
+    return {
+      ...bounds(members.value),
+      id: obj.id,
+      type: 'multi',
+      locked: members.value.some((o) => o.locked),
+    }
+  return obj
+})
+const ancestorLock = computed(() => p.selected && inheritedLock(video.value, p.selected))
+const actionForPreview = computed(() =>
+  p.showRoute && typeof window.ReviewPlayer.path === 'function' && !transitioning.value
+    ? currentMotion(video.value, time.value)
+    : undefined,
+)
+const playbackPath = computed(() => {
+  const m = actionForPreview.value
+  return m ? samplePath(video.value, m) : undefined
+})
+const previewRoute = computed(() => {
+  const m = actionForPreview.value
+  if (!m) return
+  const { start, end } = window.ReviewPlayer.motionRange(m)
+  if (time.value < start - 0.28 || time.value > end + 0.55) return
+  return playbackPath.value
+})
 const motion = computed(() =>
   editable.value &&
-  p.selected &&
-  p.selected === video.value.cursor?.id &&
+  ((p.selected && p.selected === video.value.cursor?.id) ||
+    (!p.selected && !!actionForPreview.value && !!previewRoute.value)) &&
   typeof window.ReviewPlayer.path === 'function'
     ? currentMotion(video.value, time.value, p.actionId)
     : undefined,
 )
 const route = computed(() => (motion.value ? samplePath(video.value, motion.value) : []))
 const points = computed(() => (motion.value ? handles(motion.value, route.value) : []))
+const gripOrigin = computed(() => {
+  const m = motion.value
+  if (!p.studio || !m?.grip || !m.target || m.effect === 'enter') return
+  return window.ReviewPlayer.gripBox(video.value, m.target, m.id)
+})
 const original = computed(() => {
   const m = p.original && motion.value && getMotion(p.original, motion.value.id)
   return m ? samplePath(p.original!, m) : undefined
@@ -118,8 +198,9 @@ const resizable = computed(
     editable.value &&
     selection.value &&
     !selection.value.locked &&
+    !ancestorLock.value &&
     !selection.value.mask &&
-    !['cursor', 'tag'].includes(selection.value.type) &&
+    !['cursor', 'tag', 'group', 'multi'].includes(selection.value.type) &&
     !dragTarget(selection.value.id),
 )
 const editing = shallowRef<Visual>()
@@ -133,12 +214,14 @@ type Gesture = Target & {
   action?: string
   moved?: boolean
   error?: string
+  priorPlan?: DragPlan
+  shift?: boolean
 }
 const hover = shallowRef<Target>({})
 const gesture = shallowRef<Gesture>()
 const hovered = computed(() => gesture.value ?? hover.value)
 const cursor = computed(() => {
-  if (p.mode === 'mark' || p.drawPath) return 'crosshair'
+  if (p.mode === 'mark' || p.drawPath || plan.value) return 'crosshair'
   if (hovered.value.corner) return ['nw', 'se'].includes(hovered.value.corner) ? 'nwse-resize' : 'nesw-resize'
   if (gesture.value) return 'grabbing'
   if (hover.value.handle || hover.value.hit) return 'grab'
@@ -147,13 +230,28 @@ const cursor = computed(() => {
 })
 let stage: Konva.Stage, layer: Konva.Layer, observer: ResizeObserver
 const films = videoFrames(draw)
+const previewSource = computed(() => {
+  const v = video.value,
+    cursor = v.cursor
+  if (!cursor || p.previewRipple === undefined) return v
+  return {
+    ...v,
+    cursor: {
+      ...cursor,
+      ripple: p.previewRipple,
+      clicks: cursor.clicks?.map((c) => ({ ...c, ripple: p.previewRipple })),
+    },
+  }
+})
 function draw() {
   const canvas = frame.value,
     v = video.value
   if (!canvas) return
   if (canvas.width !== v.width) canvas.width = v.width
   if (canvas.height !== v.height) canvas.height = v.height
-  window.ReviewPlayer.draw(canvas.getContext('2d')!, v, p.time, films.sources(p.images))
+  // Preview-only changes must never alter a stored click or exported frame.
+  const source = previewSource.value
+  window.ReviewPlayer.draw(canvas.getContext('2d')!, source, p.time, films.sources(p.images))
 }
 function resize() {
   if (!board.value || !top.value) return
@@ -173,7 +271,11 @@ function resize() {
 }
 function outlines() {
   if (!layer) return
-  if (p.playing) return drawOverlay(layer, {})
+  const guides = {
+    safeArea: p.safeArea ? { x: 0, y: 0, w: p.video.width, h: p.video.height } : undefined,
+    guide: previewRoute.value,
+  }
+  if (p.playing) return drawOverlay(layer, guides)
   const { obj, hit } = hovered.value
   let highlight
   if (motion.value && hit && !hit.ambiguous && !ink.value && normal(motion.value)) {
@@ -181,10 +283,18 @@ function outlines() {
     highlight = route.value.filter((s) => s.t >= from && s.t <= to)
   }
   drawOverlay(layer, {
-    selected: selection.value,
+    ...guides,
+    guide: motion.value ? undefined : guides.guide,
+    selected: transitioning.value ? undefined : selection.value,
+    members: extra.value.length ? members.value : undefined,
+    placement: placement.value,
+    gripOrigin: gripOrigin.value,
     preview: area.value || p.box,
     resize: resizable.value,
-    hover: obj?.id !== p.selected && !gesture.value && !editing.value ? obj : undefined,
+    hover:
+      obj?.id !== p.selected && !gesture.value && !editing.value && !transitioning.value && !plan.value
+        ? obj
+        : undefined,
     paths: others.value,
     route: route.value,
     original: original.value,
@@ -201,16 +311,137 @@ function point(e: PointerEvent | MouseEvent) {
     y: clamp((e.clientY - r.top) / r.height, 0, 1) * p.video.height,
   }
 }
-function dragTarget(id: string) {
-  return p.video.cursor?.motions?.some(
-    (m) => m.type === 'drag' && m.target === id && (m.at ?? m.start) <= time.value,
-  )
+function pickLayer(id?: string, shift = false) {
+  if (
+    interactive.value &&
+    editable.value &&
+    shift &&
+    id &&
+    p.selected &&
+    sceneFor(p.video, p.selected) &&
+    sceneFor(p.video, id)
+  ) {
+    if (parents(scene.value, id)[0]?.id !== scope.value) {
+      emit('tip', '请在同一层级多选，按 Esc 返回上一级')
+      return
+    }
+    if (id === p.selected) {
+      if (extra.value.length) {
+        const [first, ...rest] = extra.value
+        emit('select', first)
+        void nextTick(() => (extra.value = rest))
+      }
+      return
+    }
+    extra.value = extra.value.includes(id) ? extra.value.filter((key) => key !== id) : [...extra.value, id]
+    return
+  }
+  extra.value = []
+  emit('select', id)
 }
+function enterGroup(group: Visual, at: Point) {
+  if (group.locked || inheritedLock(p.video, group.id)) return emit('tip', '请先解锁组合')
+  const item = tappedObject(objects.value, at, group.id)
+  if (item && item.id !== group.id && parents(scene.value, item.id)[0]?.id === group.id) pickLayer(item.id)
+}
+function groupSelection(ungroup = false) {
+  if (!editable.value || !interactive.value || !selection.value) return
+  const v = clone(p.video)
+  try {
+    const id = ungroup
+      ? breakGroup(v, selection.value.id)
+      : createGroup(
+          v,
+          members.value.map((m) => m.id),
+        )
+    extra.value = []
+    emit('change', v, id)
+  } catch (e) {
+    emit('tip', (e as Error).message)
+  }
+}
+const placement = computed(() => {
+  const d = plan.value,
+    obj = selection.value
+  if (!d || !obj) return
+  const source = absoluteGrip(obj, d.grip)
+  const start = d.effect === 'enter' ? beyond(p.video, obj, d.grip, d.side) : source
+  const end = d.effect === 'exit' ? beyond(p.video, obj, d.grip, d.side) : d.release
+  const [x, y] = start
+  return {
+    from: { x, y },
+    to: { x: end[0], y: end[1] },
+    ghost: { x: obj.x + end[0] - source[0], y: obj.y + end[1] - source[1], w: obj.w, h: obj.h },
+  }
+})
+const slotOptions = computed(() => {
+  const d = plan.value,
+    s = scene.value
+  if (!d || !s) return []
+  return dragSlots(p.video, s, leafIds(s, d.target), time.value, d.effect)
+})
+function beginDrag() {
+  emit('pause')
+  const obj = primary.value
+  if (!editable.value || !interactive.value || !obj || !scene.value) return
+  if (extra.value.length) return emit('tip', '请先点击组合，再为多个对象添加拖拽')
+  if (p.video.cursor?.locked) return emit('tip', '请先解锁指针')
+  try {
+    assertEditable(scene.value, obj.id)
+    plan.value = suggestDrag(p.video, obj, obj.id)
+  } catch (e) {
+    emit('tip', (e as Error).message)
+  }
+}
+function setDragPoint(g: Gesture, a: Point) {
+  const obj = selection.value,
+    d = g.priorPlan
+  if (!obj || !d) return
+  const inside = hitVisual(obj, g.start)
+  const grip = inside ? relativeGrip(obj, [g.start.x, g.start.y]) : d.grip
+  const precise = distance(g.start, a) * scale.value < 3
+  const release: Pair =
+    d.effect === 'enter' && precise && inside
+      ? absoluteGrip(obj, grip)
+      : d.effect === 'exit' || (precise && inside)
+        ? d.release
+        : [a.x, a.y]
+  plan.value = { ...d, grip, release }
+}
+function createDrag() {
+  const d = plan.value,
+    obj = primary.value,
+    s = scene.value
+  if (!d || !s || !obj || !editable.value || !interactive.value) return
+  try {
+    const copy = clone(p.video),
+      slot = slotOptions.value[d.slot]
+    if (!slot) throw Error('分镜内没有足够空档，请先缩短鼠标动作')
+    const target = window.ReviewPlayer.groupBox(p.video, d.target, slot.start)
+    if (!target) throw Error('对象在抓取时不可见，请更换抓取时间')
+    assertEditable(s, d.target)
+    const motion = appendDrag(copy, target, d, slot)
+    window.ReviewPlayer.motion(copy)
+    plan.value = undefined
+    emit('createdDrag', copy, motion.id)
+  } catch (e) {
+    emit('tip', (e as Error).message)
+  }
+}
+function dragTarget(id: string) {
+  return hasDrag(p.video, id, time.value)
+}
+function tappedObject(list: Visual[], a: Point, scope?: string) {
+  const leaf = [...list].reverse().find((item) => item.type !== 'group' && hitVisual(item, a))
+  if (!leaf || !interactive.value || ['cursor', 'tag'].includes(leaf.type)) return leaf
+  const id = resolveTarget(scene.value, leaf.id, scope)
+  return list.find((item) => item.id === id) ?? leaf
+}
+const scope = computed(() => (p.selected ? parents(scene.value, p.selected)[0]?.id : undefined))
 function targetAt(a: Point): Target {
   const px = 1 / scale.value
   const list = p.playing ? objectsAt(p.video) : objects.value
-  const inside = (b: Box) => a.x >= b.x && a.x <= b.x + b.w && a.y >= b.y && a.y <= b.y + b.h
-  const obj = [...list].reverse().find(inside)
+  const obj = tappedObject(list, a, scope.value)
   if (!editable.value) return { obj }
   const selected = selection.value
   if (selected && resizable.value) {
@@ -231,32 +462,39 @@ function targetAt(a: Point): Target {
     if (obj?.type === 'cursor') return { obj, hit: { ...a, t: time.value, ambiguous: false } }
   }
   // The active layer owns drags through overlaps. A tap still selects the frontmost object.
-  return { obj: selected && inside(selected) ? selected : obj }
+  return { obj: selected && hitVisual(selected, a) ? selected : obj }
 }
 
 // Opening the inspector between two taps changes the canvas scale. Keep the
 // original text under the second tap even though its screen position changed.
-let textTap: { obj: Visual; scale: number; at: number; x: number; y: number } | undefined
+let textTap: { obj: Visual; scale: number; at: number; x: number; y: number; original: Point } | undefined
+let doubleHandled = 0
 function down(e: PointerEvent) {
   if (e.button !== 0 || gesture.value || !e.isPrimary) return
   if (p.mode === 'readonly') return emit('readonly')
   emit('pause')
+  if (transitioning.value && p.mode === 'select')
+    return emit('tip', '转场中可预览或框选标注，请在转场外调整对象')
   const prior = textTap
   textTap = undefined
   if (
     prior &&
+    !e.shiftKey &&
+    !plan.value &&
     editable.value &&
     prior.obj.id === p.selected &&
     prior.scale !== scale.value &&
     e.timeStamp - prior.at < 450 &&
     Math.hypot(e.clientX - prior.x, e.clientY - prior.y) < 4
   ) {
-    startEdit(prior.obj)
+    if (prior.obj.type === 'group') enterGroup(prior.obj, prior.original)
+    else startEdit(prior.obj)
+    doubleHandled = e.timeStamp
     e.preventDefault()
     return
   }
   const start = point(e)
-  const target = targetAt(start)
+  const target = plan.value ? {} : targetAt(start)
   if (p.drawPath && motion.value && normal(motion.value)) ink.value = [start]
   const m =
     target.handle || target.hit || ink.value
@@ -268,6 +506,8 @@ function down(e: PointerEvent) {
     ...target,
     start,
     pointer: e.pointerId,
+    priorPlan: plan.value,
+    shift: e.shiftKey,
     path: m ? (motion.value ? route.value : samplePath(p.video, m)) : [],
     action: m?.id,
   }
@@ -279,6 +519,10 @@ function drag(v: Video, g: Gesture, dx: number, dy: number) {
   if (action && (hit || handle || obj?.type === 'cursor')) {
     const m = getMotion(v, action)!
     if (v.cursor?.locked || m.locked) throw Error('请先解锁指针或动作')
+    if (m.type === 'drag' && m.target) {
+      const s = sceneFor(v, m.target)
+      if (s) assertEditable(s, m.target)
+    }
     if (handle) return dragHandle(v, m, path, handle, dx, dy)
     if (hit?.ambiguous) throw Error('这里有重叠轨迹，请移动播放头后重试')
     const t = obj?.type === 'cursor' ? time.value : hit!.t
@@ -296,6 +540,17 @@ function drag(v: Video, g: Gesture, dx: number, dy: number) {
     const old = tagOffset(v)
     Object.assign(v.cursor!.tag!, { dx: rounded(old.dx + dx), dy: rounded(old.dy + dy) })
   } else {
+    if (obj.type === 'multi' || obj.type === 'group') {
+      const zoom = window.ReviewPlayer.camera?.(v, time.value).zoom ?? 1
+      return moveTogether(
+        v,
+        obj.type === 'multi' ? members.value.map((o) => o.id) : [obj.id],
+        dx / zoom,
+        dy / zoom,
+        time.value,
+      )
+    }
+    if (inheritedLock(v, obj.id)) throw Error('请先解锁上级组合')
     if (dragTarget(obj.id)) throw Error('此对象的位置由抓取动作控制，请调整动作手柄')
     // Hit boxes and marks are in output pixels. The camera translation
     // cancels out of a drag delta. Never write projected bounds into the scene.
@@ -314,6 +569,10 @@ function move(e: PointerEvent) {
     return
   }
   if (g.pointer !== e.pointerId) return
+  if (g.priorPlan && selection.value) {
+    setDragPoint(g, a)
+    return
+  }
   if (ink.value) {
     if (distance(a, ink.value[ink.value.length - 1]) * scale.value >= 2) ink.value = [...ink.value, a]
     return
@@ -357,6 +616,10 @@ function up(e: PointerEvent) {
     v = draft.value,
     stroke = ink.value
   const tapped = point(e)
+  if (g.priorPlan) {
+    setDragPoint(g, tapped)
+    return cancel()
+  }
   cancel()
   if (stroke && g.action) {
     emit('drawPath', false)
@@ -375,12 +638,10 @@ function up(e: PointerEvent) {
     if (g.action) emit('action', g.action)
     emit('change', v, id)
   } else if (!g.hit && !g.handle && !g.moved) {
-    const obj = [...objectsAt(p.video)]
-      .reverse()
-      .find((o) => tapped.x >= o.x && tapped.x <= o.x + o.w && tapped.y >= o.y && tapped.y <= o.y + o.h)
-    emit('select', obj?.id)
-    if (obj?.text && editable.value)
-      textTap = { obj, scale: scale.value, at: e.timeStamp, x: e.clientX, y: e.clientY }
+    const obj = tappedObject(objectsAt(p.video), tapped, scope.value)
+    pickLayer(obj?.id, g.shift)
+    if ((obj?.text || obj?.type === 'group') && editable.value && !g.shift)
+      textTap = { obj, scale: scale.value, at: e.timeStamp, x: e.clientX, y: e.clientY, original: tapped }
     if (obj?.type === 'cursor' && editable.value) {
       const m = currentMotion(p.video, time.value)
       if (m) emit('action', m.id)
@@ -408,16 +669,26 @@ function applyEdit(update: (v: Video) => void, id = p.selected) {
   }
 }
 function edit(e: MouseEvent) {
-  if (!editable.value || p.drawPath || editing.value) return
+  if (
+    !editable.value ||
+    p.drawPath ||
+    editing.value ||
+    plan.value ||
+    e.shiftKey ||
+    (doubleHandled > 0 && e.timeStamp - doubleHandled < 100)
+  )
+    return
   const a = point(e),
     { obj, hit, handle } = targetAt(a)
   if (handle) return
   if (hit && motion.value && obj?.type !== 'cursor') {
     if (hit.ambiguous) return emit('tip', '这里有重叠轨迹，请移动播放头后重试')
     const m = motion.value
+    if (m.grip) return emit('tip', '拖动轨迹中段调整弧度，使用端点调整抓放位置')
     if (m.locked || p.video.cursor?.locked) return emit('tip', '请先解锁动作')
     return applyEdit((v) => addPoint(getMotion(v, m.id)!, route.value, hit))
   }
+  if (obj?.type === 'group') return enterGroup(obj, a)
   if (obj?.text != null) {
     emit('edit', obj.id)
     startEdit(obj)
@@ -425,7 +696,8 @@ function edit(e: MouseEvent) {
 }
 function startEdit(obj: Visual) {
   textTap = undefined
-  if (obj.locked || (obj.type === 'tag' && p.video.cursor?.locked)) return emit('tip', '请先解锁对象')
+  if (obj.locked || inheritedLock(p.video, obj.id) || (obj.type === 'tag' && p.video.cursor?.locked))
+    return emit('tip', '请先解锁对象')
   editing.value = obj
   content.value = obj.text ?? ''
   void nextTick(() => input.value?.select())
@@ -449,7 +721,7 @@ function addTag() {
   draft.value = v
   startEdit(obj)
 }
-defineExpose({ addTag })
+defineExpose({ addTag, pickLayer, beginDrag })
 function finishEdit(save: boolean) {
   const obj = editing.value
   if (!obj) return
@@ -470,7 +742,11 @@ function toggleLock() {
   if (obj.type === 'tag' && p.video.cursor?.locked) return emit('tip', '请先解锁指针')
   applyEdit((v) => {
     const target =
-      obj.type === 'tag' ? v.cursor!.tag : obj.type === 'cursor' ? v.cursor : findElement(v, obj.id)
+      obj.type === 'tag'
+        ? v.cursor!.tag
+        : obj.type === 'cursor'
+          ? v.cursor
+          : (groupById(v, obj.id) ?? findElement(v, obj.id))
     if (target) target.locked = !target.locked
   })
 }
@@ -507,7 +783,7 @@ const textStyle = computed(() => {
 const toolbarStyle = computed(() => {
   const obj = selection.value!,
     k = scale.value
-  const w = obj.type === 'cursor' ? 235 : 94
+  const w = obj.type === 'cursor' ? 235 : obj.type === 'multi' ? 144 : obj.type === 'group' ? 178 : 131
   const x = clamp((obj.x + obj.w / 2) * k - w / 2, 4, p.video.width * k - w - 4)
   const y = obj.y * k > 58 ? obj.y * k - 51 : (obj.y + obj.h) * k + 10
   return { left: Math.max(0, x) + 'px', top: clamp(y, 0, p.video.height * k - 43) + 'px', maxWidth: '100%' }
@@ -521,6 +797,26 @@ function keys(e: KeyboardEvent) {
     e.target instanceof HTMLSelectElement
   )
     return
+  if (interactive.value && editable.value && !editing.value) {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'g') {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+      if (!plan.value && !gesture.value) groupSelection(e.shiftKey)
+      return
+    }
+    if (
+      e.key === 'Escape' &&
+      !gesture.value &&
+      !p.drawPath &&
+      (plan.value || extra.value.length || scope.value)
+    ) {
+      e.stopImmediatePropagation()
+      if (plan.value) plan.value = undefined
+      else if (extra.value.length) extra.value = []
+      else emit('select', scope.value)
+      return
+    }
+  }
   if (e.key === 'Escape' && (gesture.value || p.drawPath)) {
     e.stopImmediatePropagation()
     cancel()
@@ -534,6 +830,7 @@ function keys(e: KeyboardEvent) {
 watch(
   () => [p.time, p.video, p.mode],
   () => {
+    plan.value = undefined
     if (gesture.value || editing.value) {
       finishEdit(false)
       cancel()
@@ -545,6 +842,8 @@ watch(
   () => p.playing,
   (playing) => {
     if (playing) {
+      extra.value = []
+      plan.value = undefined
       finishEdit(false)
       cancel()
       if (p.drawPath) emit('drawPath', false)
@@ -557,8 +856,12 @@ watch(
     if (p.drawPath) emit('drawPath', false)
   },
 )
+watch([() => p.selected, () => p.mode, () => p.time], () => {
+  extra.value = []
+  plan.value = undefined
+})
 watch([() => p.video.width, () => p.video.height], resize)
-watch(() => [p.images, video.value, p.time], draw)
+watch(() => [p.images, previewSource.value, p.time], draw)
 onMounted(() => {
   stage = new Konva.Stage({ container: top.value!, width: 1, height: 1 })
   layer = new Konva.Layer({ listening: false })
@@ -578,7 +881,7 @@ onBeforeUnmount(() => {
 })
 </script>
 <template>
-  <div ref="board" class="board">
+  <div ref="board" class="board" :class="{ placing: !!plan }">
     <div class="viewport" :class="{ labelAbove }">
       <canvas ref="frame" class="frame" />
       <div
@@ -608,10 +911,26 @@ onBeforeUnmount(() => {
         @blur="finishEdit(true)"
       />
       <div
-        v-else-if="editable && selection && !gesture && !drawPath"
+        v-else-if="editable && selection && !gesture && !drawPath && !plan && !ancestorLock"
         class="float-tools"
         :style="toolbarStyle"
       >
+        <template v-if="selection.type === 'multi'">
+          <button title="组合 · Ctrl + G" @click="groupSelection()">
+            <Group />组合 {{ members.length }} 项
+          </button>
+          <button title="清除多选" @click="extra = []">取消</button>
+        </template>
+        <template v-else-if="interactive && scene && sceneFor(video, selection.id) && !ancestorLock">
+          <button v-if="!selection.locked" @click="beginDrag" title="为选中对象添加拖拽"><Hand />拖拽</button>
+          <button
+            v-if="selection.type === 'group' && !selection.locked"
+            @click="groupSelection(true)"
+            title="解组 · Ctrl + Shift + G"
+          >
+            <Ungroup />解组
+          </button>
+        </template>
         <template v-if="selection.type === 'cursor' && video.cursor && !video.cursor.locked">
           <button v-if="!video.cursor.tag" @click="addTag"><Plus />名牌</button>
           <button v-else @click="emit('select', video.cursor.tag.id)">名牌</button>
@@ -637,18 +956,37 @@ onBeforeUnmount(() => {
             <Waves />
           </button>
         </template>
-        <button v-if="selection.text && !selection.locked" title="编辑文字" @click="startEdit(selection)">
+        <button
+          v-if="selection.text && !selection.locked && !ancestorLock && selection.type !== 'multi'"
+          title="编辑文字"
+          @click="startEdit(selection)"
+        >
           <Pencil />
         </button>
         <button v-if="selection.type === 'tag' && !selection.locked" title="删除名牌" @click="removeTag">
           <Trash2 />
         </button>
-        <button :title="selection.locked ? '解锁对象' : '锁定对象'" @click="toggleLock">
+        <button
+          v-if="selection.type !== 'multi' && !ancestorLock"
+          :title="selection.locked ? '解锁对象' : '锁定对象'"
+          @click="toggleLock"
+        >
           <Lock v-if="selection.locked" /><LockOpen v-else />
         </button>
       </div>
+      <div v-if="ancestorLock && editable && !plan" class="draw-note">{{ ancestorLock.name }} 已锁定</div>
       <div v-if="drawPath && editable" class="draw-note">按住手绘新路径 · Esc 取消</div>
     </div>
+    <DragComposer
+      v-if="editable && plan && selection && scene && !gesture"
+      v-model="plan"
+      :video="video"
+      :box="selection"
+      :scene="scene"
+      :slots="slotOptions"
+      @cancel="plan = undefined"
+      @add="createDrag"
+    />
   </div>
 </template>
 <style scoped>
@@ -702,6 +1040,26 @@ onBeforeUnmount(() => {
   transform: translateX(-50%);
   padding: 6px 12px;
   white-space: nowrap;
+}
+.board {
+  position: relative;
+}
+/* A floating inspector can cover the drop point on a small display. Keep
+   the selection and bring the inspector back immediately after placement. */
+@media (max-width: 980px) {
+  :global(.body:has(.board.placing) > aside) {
+    display: none;
+  }
+}
+.float-tools button {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.float-tools button:hover {
+  color: var(--accent);
+}
+.float-tools :is(input, select) {
+  flex-shrink: 0;
 }
 .desk:fullscreen .float-tools,
 .desk:fullscreen .inline-text,

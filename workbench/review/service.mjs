@@ -1,5 +1,5 @@
 import { startExport, publicJob } from './jobs.mjs'
-import { findMissing, relink, adoptReplacement } from './relink.mjs'
+import { findMissing, relink, adoptReplacement, prepareMusic } from './relink.mjs'
 import { upgradeProject } from './upgrade.mjs'
 import { createServer } from 'node:http'
 import {
@@ -17,7 +17,16 @@ import { tmpdir, userInfo } from 'node:os'
 import { join, basename, extname } from 'node:path'
 import { pipeline } from 'node:stream/promises'
 import { read, act, preview, version, shot } from './store.mjs'
-import { here, runtimeInfo, assetPath, checksum, inspect, inside, trustedScript } from './project.mjs'
+import {
+  here,
+  players,
+  runtimeInfo,
+  assetPath,
+  checksum,
+  inspect,
+  inside,
+  trustedScript,
+} from './project.mjs'
 import { exportVideo } from './export.mjs'
 import { prepareVoice, voiceFile } from './voice.mjs'
 
@@ -60,9 +69,35 @@ async function receive(req) {
   return JSON.parse(Buffer.concat(bytes).toString())
 }
 
+// An already open generation must not accept projects that it cannot
+// interpret. This signature is public and contains no file-system paths.
+function buildSignature() {
+  const parts = [
+    'service.mjs',
+    'project.mjs',
+    'store.mjs',
+    'store-diff.mjs',
+    'relink.mjs',
+    'upgrade.mjs',
+    'voice.mjs',
+    'runtime/check.mjs',
+    'runtime/studio-check.mjs',
+    'runtime/player.js',
+    'runtime/hands.js',
+    'runtime/mix.mjs',
+    'export-audio.mjs',
+    'export-clips.mjs',
+    'export-player.mjs',
+    'export-media.mjs',
+    'export.mjs',
+    'dist/index.html',
+  ]
+  return checksum(Buffer.concat(parts.map((file) => readFileSync(join(here, file)))))
+}
 export function createReviewServer() {
   const registration = token()
   const projects = new Map()
+  const signature = buildSignature()
   let origin
   function register(dir) {
     const root = realpathSync(dir)
@@ -98,6 +133,7 @@ export function createReviewServer() {
     }
     if ('http://' + req.headers.host !== origin || (req.headers.origin && req.headers.origin !== origin))
       return deny()
+    if (pathname === '/review-build' && req.method === 'GET') return send({ signature })
     if (
       pathname === '/register' &&
       req.method === 'POST' &&
@@ -144,10 +180,14 @@ export function createReviewServer() {
         if (q.has('download') && job.status === 'done') return attachment(job.output)
         return send(publicJob(job))
       }
-      if (path === 'previous.js' || path === 'next.js') {
-        if (!runtimeInfo(root, s.video).dual) return deny()
-        const file = path === 'previous.js' ? 'player-v1.js' : 'player.js'
-        return send(readFileSync(join(here, 'runtime', file)), 'text/javascript')
+      // Comparison and upgrade previews use only bundled, identified renderers.
+      const renderer = /^renderer-([123])\.js$/.exec(path)
+      if (renderer || path === 'studio-hands.js') {
+        runtimeInfo(root, s.video)
+        return send(
+          readFileSync(join(here, 'runtime', renderer ? players[renderer[1]] : 'hands.js')),
+          'text/javascript',
+        )
       }
       if (path === 'runtime') return send(runtimeInfo(root, s.video))
       if (path.startsWith('engine/')) return send(trustedScript(root, path.slice(7)), 'text/javascript')
@@ -246,6 +286,12 @@ export function createReviewServer() {
           ),
         )
       }
+      if (path === 'music') {
+        const s = read(root)
+        if (s.id !== id || s.version !== op.version || s.draftRevision !== op.draftRevision)
+          throw Error('工程已更新，请重新选择配乐')
+        return send({ video: prepareMusic(root, s.draft || s.video, op.file) })
+      }
       if (path === 'voice') {
         const s = read(root)
         if (s.id !== id || s.version !== op.version || s.draftRevision !== op.draftRevision)
@@ -342,13 +388,23 @@ export function createReviewServer() {
 
 // Only the local CLI can attach an additional project. Browser pages cannot
 // turn arbitrary system paths into project URLs.
-export async function openProjects(roots, port = 4732) {
+export async function openProjects(roots, port = 4732, auto = false) {
   const service = createReviewServer()
   const keyfile = addressFile(port)
   try {
     await service.listen(port)
   } catch (e) {
     if (e.code !== 'EADDRINUSE') throw e
+    const compatible = await fetch('http://' + host + ':' + port + '/review-build', {
+      redirect: 'error',
+      signal: AbortSignal.timeout(2500),
+    })
+      .then(async (res) => res.ok && (await res.json()).signature === buildSignature())
+      .catch(() => false)
+    if (!compatible) {
+      if (auto && port < 4742) return openProjects(roots, port + 1, true)
+      throw Error('此端口正在运行其他服务或旧版工作台，请使用其他 --port 端口')
+    }
     const key = readFileSync(keyfile, 'utf8')
     const res = await fetch('http://' + host + ':' + port + '/register', {
       method: 'POST',
